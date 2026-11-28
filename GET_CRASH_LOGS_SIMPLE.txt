@@ -1,0 +1,76 @@
+===================================================================
+HOW TO GET CRASH LOGS FROM YOUR SAMSUNG A06 5G
+===================================================================
+
+METHOD 1: ADB (Best - shows exact error)
+-----------------------------------------
+1. Enable Developer Options:
+   Settings → About Phone → Tap "Build Number" 7 times
+   
+2. Enable USB Debugging:
+   Settings → Developer Options → Turn ON "USB Debugging"
+   
+3. Connect phone to computer with USB cable
+   - Accept the "Allow USB Debugging" popup on phone
+   
+4. Open PowerShell/Terminal and run:
+   
+   adb logcat -c
+   
+   Then:
+   
+   adb logcat > C:\crash-log.txt
+   
+5. Open Light app on your phone (it will crash)
+
+6. Wait 10 seconds, then press Ctrl+C in terminal
+
+7. Send me the crash-log.txt file
+
+
+METHOD 2: If ADB doesn't work
+------------------------------
+Take screenshots of:
+1. The error message when app crashes
+2. Any popup that appears
+3. Android Settings → Apps → Light → Storage (how much space used)
+
+
+METHOD 3: Try Safe Mode
+-----------------------
+1. Hold Power button
+2. Long-press "Power Off"  
+3. Tap "Reboot to Safe Mode"
+4. Try opening Light app in safe mode
+5. Tell me if it works or still crashes
+
+
+WHAT I NEED TO KNOW:
+=====================
+1. Does the app crash IMMEDIATELY (splash screen shows then crashes)?
+   OR does it crash after a few seconds?
+
+2. Is there ANY screen/image visible before crash?
+   OR just black screen then "app keeps stopping"?
+
+3. Did the app EVER work on your phone before?
+   OR is this the first time you're trying it?
+
+4. Phone details:
+   - Exact model: Samsung A06 5G (or A06 5G Plus?)
+   - Android version: (Settings → About Phone → Android version)
+   - RAM: 4GB or 6GB?
+   - Available storage space?
+
+
+NEW APK IS BUILDING NOW (~10 minutes)
+======================================
+- Removed risky error logging imports
+- Added safety checks
+- Should start properly
+
+Download from:
+https://github.com/light-glitch12/light-native/releases
+
+If this STILL crashes, we MUST get crash logs to fix it.
+Without logs, I'm shooting in the dark.
