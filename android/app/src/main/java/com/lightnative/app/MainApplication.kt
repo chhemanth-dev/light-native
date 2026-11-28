@@ -24,14 +24,12 @@ class MainApplication : Application(), ReactApplication {
             // Packages that cannot be autolinked yet can be added manually here, for example:
             // packages.add(new MyReactNativePackage());
             return PackageList(this).packages.apply { 
-              // TEMPORARY: Commented out custom packages to test for crash
-              // If app works without these, we know the issue is in native modules
-              // add(AccessibilityPackage())
-              // add(LightScreenPackage())
-              // add(FloatingAssistantPackage())
-              // add(NotificationListenerPackage())
-              // add(ReminderPackage())
-              // add(ContactsPackage())
+              add(AccessibilityPackage())
+              add(LightScreenPackage())
+              add(FloatingAssistantPackage())
+              add(NotificationListenerPackage())
+              add(ReminderPackage())
+              add(ContactsPackage())
             }
           }
 
