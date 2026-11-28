@@ -30,7 +30,8 @@ import { speak, stopSpeaking, formatMessagesForSpeech, formatReminderConfirmatio
 import { getUnreadMessages, markAllRead, saveTurn, forgetSession, getPendingReminders } from "./db";
 import { parseReminderFromSpeech, scheduleReminder, formatRemindersForSpeech } from "./reminders";
 import { parseSmartReminder } from "./smart-reminder-parser";
-import { logError } from "./error-logger";
+// REMOVED: import { logError } from "./error-logger";
+// Using dynamic import instead to prevent startup crashes
 import { 
   parseReminderLocally, 
   parseAppCommandLocally, 

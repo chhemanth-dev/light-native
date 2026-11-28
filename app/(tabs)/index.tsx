@@ -17,7 +17,8 @@ import { TranscriptBubble } from "../../src/components/TranscriptBubble";
 import { AssistantStatusBar } from "../../src/components/StatusBar";
 import { DraftReplySheet } from "../../src/components/DraftReplySheet";
 import { floatingAssistant } from "../../src/lib/floating-assistant";
-import { logError } from "../../src/lib/error-logger";
+// REMOVED: import { logError } from "../../src/lib/error-logger";
+// Error logging removed temporarily to prevent startup crashes
 
 function extractDraft(response: string): string | null {
   const patterns = [
