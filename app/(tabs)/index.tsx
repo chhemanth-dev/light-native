@@ -17,8 +17,53 @@ import { TranscriptBubble } from "../../src/components/TranscriptBubble";
 import { AssistantStatusBar } from "../../src/components/StatusBar";
 import { DraftReplySheet } from "../../src/components/DraftReplySheet";
 import { floatingAssistant } from "../../src/lib/floating-assistant";
-// REMOVED: import { logError } from "../../src/lib/error-logger";
-// Error logging removed temporarily to prevent startup crashes
+
+/**
+ * Safe error logger - lazy loads error-logger module on first use
+ * Falls back to console.error if module unavailable
+ */
+let errorLoggerModule: any = null;
+let errorLoggerLoadAttempted = false;
+
+async function safeLogError(
+  source: string, 
+  error: any, 
+  context?: string, 
+  feature?: string
+): Promise<void> {
+  // Try to load error-logger module on first call
+  if (!errorLoggerLoadAttempted) {
+    errorLoggerLoadAttempted = true;
+    try {
+      errorLoggerModule = await import("../../src/lib/error-logger");
+      console.log("[SafeLogger] ✅ Error logger module loaded successfully");
+    } catch (loadError) {
+      console.error("[SafeLogger] ⚠️ Failed to load error-logger module:", loadError);
+      console.error("[SafeLogger] Will use console fallback for error logging");
+      errorLoggerModule = null;
+    }
+  }
+
+  // Use error-logger if available, otherwise fall back to console
+  if (errorLoggerModule?.logError) {
+    try {
+      errorLoggerModule.logError(source, error, context, feature);
+    } catch (logError) {
+      console.error(`[SafeLogger][${source}][FALLBACK] Error logging failed:`, logError);
+      console.error(`[SafeLogger][${source}][ORIGINAL] ${error?.message || String(error)}`, {
+        context,
+        error,
+      });
+    }
+  } else {
+    // Fallback to console logging
+    console.error(`[SafeLogger][${source}]${feature ? `[${feature}]` : ''} ${error?.message || String(error)}`, {
+      context,
+      error,
+      stack: error?.stack,
+    });
+  }
+}
 
 function extractDraft(response: string): string | null {
   const patterns = [
@@ -178,8 +223,8 @@ export default function HomeScreen() {
     } catch (e: any) {
       console.error("[HomeScreen] Error in handleOrbPress:", e);
       
-      // Log error
-      logError('OrbPress', e, `State: ${assistantState}, MicGranted: ${micGranted}`);
+      // Log error (fire-and-forget, non-blocking)
+      safeLogError('OrbPress', e, `State: ${assistantState}, MicGranted: ${micGranted}`);
       
       // Show detailed error to user
       setErrorMessage("Failed to start voice assistant");

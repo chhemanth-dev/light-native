@@ -30,8 +30,6 @@ import { speak, stopSpeaking, formatMessagesForSpeech, formatReminderConfirmatio
 import { getUnreadMessages, markAllRead, saveTurn, forgetSession, getPendingReminders } from "./db";
 import { parseReminderFromSpeech, scheduleReminder, formatRemindersForSpeech } from "./reminders";
 import { parseSmartReminder } from "./smart-reminder-parser";
-// REMOVED: import { logError } from "./error-logger";
-// Using dynamic import instead to prevent startup crashes
 import { 
   parseReminderLocally, 
   parseAppCommandLocally, 
@@ -45,6 +43,53 @@ import {
 } from "./local-parser";
 import { openApp, makePhoneCall } from "./accessibility";
 import { executeActionsFromAIResponse, shouldExecuteActions } from "./action-executor";
+
+/**
+ * Safe error logger - lazy loads error-logger module on first use
+ * Falls back to console.error if module unavailable
+ */
+let errorLoggerModule: any = null;
+let errorLoggerLoadAttempted = false;
+
+async function safeLogError(
+  source: string, 
+  error: any, 
+  context?: string, 
+  feature?: string
+): Promise<void> {
+  // Try to load error-logger module on first call
+  if (!errorLoggerLoadAttempted) {
+    errorLoggerLoadAttempted = true;
+    try {
+      errorLoggerModule = await import("./error-logger");
+      console.log("[SafeLogger] ✅ Error logger module loaded successfully");
+    } catch (loadError) {
+      console.error("[SafeLogger] ⚠️ Failed to load error-logger module:", loadError);
+      console.error("[SafeLogger] Will use console fallback for error logging");
+      errorLoggerModule = null;
+    }
+  }
+
+  // Use error-logger if available, otherwise fall back to console
+  if (errorLoggerModule?.logError) {
+    try {
+      errorLoggerModule.logError(source, error, context, feature);
+    } catch (logError) {
+      console.error(`[SafeLogger][${source}][FALLBACK] Error logging failed:`, logError);
+      console.error(`[SafeLogger][${source}][ORIGINAL] ${error?.message || String(error)}`, {
+        context,
+        error,
+      });
+    }
+  } else {
+    // Fallback to console logging
+    console.error(`[SafeLogger][${source}]${feature ? `[${feature}]` : ''} ${error?.message || String(error)}`, {
+      context,
+      error,
+      stack: error?.stack,
+    });
+  }
+}
 
 export type AssistantState = "idle" | "listening" | "thinking" | "speaking" | "error";
 
@@ -274,7 +319,7 @@ export class LightAssistant {
         console.warn("[Assistant] ⚠️ Light AI failed:", lightError);
         
         // Log error
-        logError('LightAI', lightError, `Query: ${userText}`, 'LightAI');
+        safeLogError('LightAI', lightError, `Query: ${userText}`, 'LightAI');
         
         await this.respond(
           "I'm having trouble with that, sir. Please check Error Logs in Settings for details.",
@@ -288,7 +333,7 @@ export class LightAssistant {
       console.error("[Assistant] Error details:", e);
       
       // Log error
-      logError('Assistant', e, `Input: ${text}`);
+      safeLogError('Assistant', e, `Input: ${userText}`);
       
       // Note: External API error handling is kept for legacy support only
       // Light AI is now the primary system and should handle everything
@@ -774,13 +819,13 @@ export class LightAssistant {
           console.error("[Assistant] Error details:", JSON.stringify(error, null, 2));
           
           // Log error
-          logError('ReminderCreation', error, `Input: ${text}, Parsed: ${JSON.stringify(parsed)}`);
+          safeLogError('ReminderCreation', error, `Input: ${text}, Parsed: ${JSON.stringify(parsed)}`);
           
           return `I had trouble setting that reminder, sir. Error: ${error?.message || 'Unknown error'}. Please check Error Logs in Settings for details.`;
         }
       } else {
         console.log("[Assistant] ⚠️ Could not parse reminder from:", text);
-        logError('ReminderParsing', new Error('Failed to parse reminder'), `Input: ${text}`);
+        safeLogError('ReminderParsing', new Error('Failed to parse reminder'), `Input: ${text}`);
         
         return "I'm sorry, sir. I didn't understand the reminder time. Please try formats like 'remind me to call mom in 30 minutes' or 'remind me at 3pm to check email'.";
       }
