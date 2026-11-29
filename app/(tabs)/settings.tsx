@@ -295,6 +295,12 @@ export default function SettingsScreen() {
         <Section title="DEBUGGING" />
         <View style={styles.group}>
           <Row
+            label="Action Logs (Detailed)"
+            onPress={() => router.push('/action-logs')}
+            value="View →"
+            badge={{ text: "NEW", color: "#60A5FA" }}
+          />
+          <Row
             label="Error Logs"
             onPress={() => router.push('/error-logs')}
             value="View →"

@@ -30,8 +30,7 @@ import { speak, stopSpeaking, formatMessagesForSpeech, formatReminderConfirmatio
 import { getUnreadMessages, markAllRead, saveTurn, forgetSession, getPendingReminders } from "./db";
 import { parseReminderFromSpeech, scheduleReminder, formatRemindersForSpeech } from "./reminders";
 import { parseSmartReminder } from "./smart-reminder-parser";
-// REMOVED: import { logError } from "./error-logger";
-// Using dynamic import instead to prevent startup crashes
+import { logAction } from "./action-logger";
 import { 
   parseReminderLocally, 
   parseAppCommandLocally, 
@@ -128,7 +127,17 @@ export class LightAssistant {
   }
 
   async handleInput(userText: string) {
-    if (!userText.trim()) return;
+    const inputStartTime = Date.now();
+    if (!userText.trim()) {
+      logAction('EmptyInput', 'User sent empty text', false);
+      return;
+    }
+
+    logAction('UserInput', `Received: "${userText}"`, true, undefined, undefined, { 
+      inputLength: userText.length,
+      currentApp: this.currentApp,
+      lastAction: this.lastAction 
+    });
 
     console.log("=========================================");
     console.log("[Assistant] NEW INPUT:", userText);
@@ -146,6 +155,7 @@ export class LightAssistant {
           content: userText,
           timestamp: Date.now(),
         });
+        logAction('SaveTurn', 'Saved user input to database', true);
       }
 
       // ========================================
@@ -155,22 +165,35 @@ export class LightAssistant {
       const parts = splitMultiStep(userText);
       if (parts.length > 1 && parts.some((p) => parseSubtask(p, this.conversationCtx) !== null)) {
         console.log("[Assistant] 🧩 Multi-step request:", parts.length, "steps");
+        logAction('MultiStepDetected', `${parts.length} steps detected`, true, undefined, undefined, { steps: parts });
+        
         const lines: string[] = [];
         for (let i = 0; i < parts.length; i++) {
+          const stepStart = Date.now();
           const reply =
             (await this.routeSubtask(parts[i])) ??
             (await this.handleLocalIntent(parts[i])) ??
             "I couldn't do that step, sir.";
+          const stepDuration = Date.now() - stepStart;
+          logAction(`MultiStep-${i+1}`, `Completed step: ${parts[i]}`, true, undefined, stepDuration);
           lines.push(`${i + 1}. ${reply}`);
         }
+        const totalDuration = Date.now() - inputStartTime;
+        logAction('MultiStepComplete', `All ${parts.length} steps completed`, true, undefined, totalDuration);
         await this.respond(lines.join("\n"), true);
         return;
       }
 
+      const subtaskStart = Date.now();
       const subtaskReply = await this.routeSubtask(userText);
+      const subtaskDuration = Date.now() - subtaskStart;
+      
       if (subtaskReply) {
+        logAction('SubtaskRoute', `Subtask handled: ${subtaskReply.substring(0, 50)}...`, true, undefined, subtaskDuration);
         await this.respond(subtaskReply, true);
         return;
+      } else {
+        logAction('SubtaskRoute', 'No subtask match found', true, undefined, subtaskDuration);
       }
 
       // Add app context to the command if we're in an app
@@ -178,14 +201,21 @@ export class LightAssistant {
       if (this.currentApp) {
         contextualInput = `[In ${this.currentApp}] ${userText}`;
         console.log("[Assistant] Added app context:", contextualInput);
+        logAction('AppContext', `Added context: ${this.currentApp}`, true);
       }
 
       console.log("[Assistant] Checking local intent...");
+      const localStart = Date.now();
       const localResponse = await this.handleLocalIntent(contextualInput);
+      const localDuration = Date.now() - localStart;
+      
       if (localResponse) {
         console.log("[Assistant] ✅ Using LOCAL response:", localResponse.substring(0, 80));
+        logAction('LocalIntent', `Local handler responded: ${localResponse.substring(0, 50)}...`, true, undefined, localDuration);
         await this.respond(localResponse, true);
         return;
+      } else {
+        logAction('LocalIntent', 'No local intent match', true, undefined, localDuration);
       }
 
       // ========================================
@@ -194,19 +224,33 @@ export class LightAssistant {
       // ========================================
       if (this.isObviousCommand(userText)) {
         console.log("[Assistant] 🎯 Obvious command detected, executing directly...");
+        logAction('ObviousCommand', 'Attempting direct execution', true);
+        
+        const execStart = Date.now();
         const directExecution = await this.tryDirectExecution(userText);
+        const execDuration = Date.now() - execStart;
+        
         if (directExecution) {
           console.log("[Assistant] ✅ Direct execution succeeded!");
+          logAction('DirectExecution', `Executed: ${directExecution.substring(0, 50)}...`, true, undefined, execDuration);
           await this.respond(directExecution, true);
           return;
+        } else {
+          logAction('DirectExecution', 'Direct execution failed, falling back to AI', false, undefined, execDuration);
         }
       } else {
         console.log("[Assistant] 🧠 Not an obvious command - letting Light AI think...");
+        logAction('CommandClassification', 'Not obvious command, using AI', true);
       }
 
       console.log("[Assistant] Building context...");
+      const contextStart = Date.now();
       const context = await this.buildContext(userText);
+      const contextDuration = Date.now() - contextStart;
+      
       console.log("[Assistant] Context length:", context.length);
+      logAction('BuildContext', `Context built: ${context?.length || 0} chars`, true, undefined, contextDuration);
+      
       if (context) {
         console.log("[Assistant] Context preview:", context.substring(0, 100));
       }
@@ -217,46 +261,73 @@ export class LightAssistant {
       // LIGHT AI - SMART, CONVERSATIONAL, CAPABLE
       // ========================================
       console.log("[Assistant] 💡 Consulting Light AI...");
+      logAction('LightAI-Start', `Sending to Light AI: "${userText}"`, true, undefined, undefined, {
+        inputLength: userText.length,
+        hasContext: !!context,
+        historyLength: this.history.length
+      });
       
       try {
+        const aiStart = Date.now();
         const lightResponse = await lightAI.chat(userText);
+        const aiDuration = Date.now() - aiStart;
+        
         console.log("[Assistant] ✅ Light AI response received!");
         console.log("[Assistant] Source:", lightResponse.source);
         console.log("[Assistant] Confidence:", lightResponse.confidence);
         console.log("[Assistant] Response:", lightResponse.text.substring(0, 100));
+        
+        logAction('LightAI-Response', `Got response from Light AI`, true, undefined, aiDuration, {
+          source: lightResponse.source,
+          confidence: lightResponse.confidence,
+          responseLength: lightResponse.text.length,
+          intent: lightResponse.intent,
+          action: lightResponse.action
+        });
         
         this.history.push({ role: "assistant", content: lightResponse.text });
         
         // Execute action if Light AI recognized one
         if (lightResponse.intent || lightResponse.action) {
           console.log("[Assistant] 🎯 Light AI identified action:", lightResponse.intent || lightResponse.action);
+          logAction('ActionDetected', `AI detected: ${lightResponse.intent || lightResponse.action}`, true, undefined, undefined, {
+            confidence: lightResponse.confidence,
+            threshold: LIGHT_CONFIG.ai.confidenceThreshold
+          });
           
           // Only execute if confidence is high enough
           if ((lightResponse.confidence || 0) > LIGHT_CONFIG.ai.confidenceThreshold) {
             console.log("[Assistant] ✅ High confidence - executing action");
+            const execActionStart = Date.now();
             const executed = await lightAI.executeAction(
               lightResponse.intent || 'unknown',
               userText
             );
+            const execActionDuration = Date.now() - execActionStart;
             
             if (executed) {
               console.log("[Assistant] ✅ Action executed successfully!");
+              logAction('ActionExecuted', 'AI action executed', true, undefined, execActionDuration);
             } else {
               console.log("[Assistant] ⚠️ Action execution failed");
+              logAction('ActionExecuted', 'AI action failed', false, 'Execution returned false', execActionDuration);
             }
           } else {
             console.log("[Assistant] ⚠️ Confidence too low - not executing action");
+            logAction('ActionSkipped', `Confidence ${lightResponse.confidence} < threshold ${LIGHT_CONFIG.ai.confidenceThreshold}`, true);
           }
         }
         
         // Cap conversation history
         if (this.history.length > LIGHT_CONFIG.history.maxLength) {
           this.history = this.history.slice(-LIGHT_CONFIG.history.maxLength);
+          logAction('HistoryCapped', `Capped history at ${LIGHT_CONFIG.history.maxLength}`, true);
         }
         
         // If Light AI suggests teaching mode
         if (lightResponse.requiresTeaching) {
           console.log("[Assistant] 📚 Light AI suggests learning from user");
+          logAction('TeachingMode', 'AI suggests user teaching', true);
         }
         
         // Determine if response is truly offline
@@ -267,34 +338,48 @@ export class LightAssistant {
                          lightResponse.source === 'fallback';
         
         console.log("[Assistant] Response offline status:", isOffline);
+        logAction('ResponseMode', isOffline ? 'Offline response' : 'Online response', true, undefined, undefined, {
+          source: lightResponse.source
+        });
+        
+        const totalDuration = Date.now() - inputStartTime;
+        logAction('InputComplete', `Total processing time`, true, undefined, totalDuration, {
+          inputText: userText,
+          responseLength: lightResponse.text.length,
+          source: lightResponse.source
+        });
         
         await this.respond(lightResponse.text, isOffline);
         return;
       } catch (lightError: any) {
+        const aiDuration = Date.now() - inputStartTime;
         console.warn("[Assistant] ⚠️ Light AI failed:", lightError);
         
-        // Log error
-        logError('LightAI', lightError, `Query: ${userText}`, 'LightAI');
+        logAction('LightAI-Error', `AI processing failed: ${lightError?.message || String(lightError)}`, false, String(lightError), aiDuration, {
+          errorType: lightError?.name,
+          query: userText
+        });
         
         await this.respond(
-          "I'm having trouble with that, sir. Please check Error Logs in Settings for details.",
+          "I'm having trouble with that, sir. Please check Action Logs in Settings for details.",
           true
         );
         return;
       }
     } catch (e: any) {
+      const totalDuration = Date.now() - inputStartTime;
       let msg = e instanceof Error ? e.message : "Something went wrong.";
       console.error("[Assistant] ❌ ERROR:", msg);
       console.error("[Assistant] Error details:", e);
       
-      // Log error
-      logError('Assistant', e, `Input: ${text}`);
-      
-      // Note: External API error handling is kept for legacy support only
-      // Light AI is now the primary system and should handle everything
+      logAction('AssistantError', `Fatal error in handleInput: ${msg}`, false, String(e), totalDuration, {
+        errorType: e?.name,
+        input: userText,
+        stack: e?.stack
+      });
       
       this.setState("error");
-      this.emit({ type: "error", message: "I had trouble with that. Check Error Logs in Settings for details." });
+      this.emit({ type: "error", message: "I had trouble with that. Check Action Logs in Settings for details." });
       setTimeout(() => this.setState("idle"), 3000);
     }
   }

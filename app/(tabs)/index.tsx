@@ -17,8 +17,7 @@ import { TranscriptBubble } from "../../src/components/TranscriptBubble";
 import { AssistantStatusBar } from "../../src/components/StatusBar";
 import { DraftReplySheet } from "../../src/components/DraftReplySheet";
 import { floatingAssistant } from "../../src/lib/floating-assistant";
-// REMOVED: import { logError } from "../../src/lib/error-logger";
-// Error logging removed temporarily to prevent startup crashes
+import { logAction } from "../../src/lib/action-logger";
 
 function extractDraft(response: string): string | null {
   const patterns = [
@@ -145,8 +144,10 @@ export default function HomeScreen() {
   }, [lastResponse]);
 
   async function handleOrbPress() {
+    const startTime = Date.now();
     try {
       console.log("[HomeScreen] Orb pressed! State:", assistantState);
+      logAction('OrbPress', `State: ${assistantState}`, true);
       
       // Clear previous errors
       setErrorMessage(null);
@@ -154,6 +155,7 @@ export default function HomeScreen() {
       
       if (assistantState !== "idle") {
         console.log("[HomeScreen] Ending current session");
+        logAction('EndSession', 'User stopped assistant', true);
         endCurrentSession();
         return;
       }
@@ -164,22 +166,33 @@ export default function HomeScreen() {
       
       if (!hasMic) {
         console.log("[HomeScreen] Mic denied, returning");
+        logAction('MicPermission', 'Permission denied', false, 'User denied microphone access');
         setErrorMessage("Microphone permission denied");
         setErrorDetails("Light needs microphone access to hear your voice commands. Please grant permission in settings.");
         return;
       }
       
+      logAction('MicPermission', 'Permission granted', true);
       setMicGranted(true);
       console.log("[HomeScreen] Beginning session...");
       await beginSession();
+      logAction('SessionBegin', 'Voice session started', true);
+      
       console.log("[HomeScreen] Starting listening...");
+      const listenStart = Date.now();
       await startListening();
+      const listenDuration = Date.now() - listenStart;
+      logAction('VoiceListening', 'Listening for voice input', true, undefined, listenDuration);
       console.log("[HomeScreen] Listening started");
+      
+      const totalDuration = Date.now() - startTime;
+      logAction('OrbPressComplete', `Total time to start listening`, true, undefined, totalDuration);
     } catch (e: any) {
+      const duration = Date.now() - startTime;
       console.error("[HomeScreen] Error in handleOrbPress:", e);
       
       // Log error
-      logError('OrbPress', e, `State: ${assistantState}, MicGranted: ${micGranted}`);
+      logAction('OrbPress', `Failed: ${e?.message || String(e)}`, false, String(e), duration);
       
       // Show detailed error to user
       setErrorMessage("Failed to start voice assistant");

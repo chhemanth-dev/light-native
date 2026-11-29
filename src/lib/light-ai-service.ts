@@ -258,6 +258,35 @@ export class LightAIService {
       await this.initialize();
     }
 
+    // Add timeout to prevent infinite loading
+    const TIMEOUT_MS = 30000; // 30 seconds timeout
+    const timeoutPromise = new Promise<LightAIResponse>((_, reject) => {
+      setTimeout(() => {
+        reject(new Error(`AI processing timed out after ${TIMEOUT_MS/1000} seconds. This usually happens when:\n1. No internet connection for web search\n2. Web search is taking too long\n3. Question is too complex\n\nTry:\n- Simpler questions\n- Check internet connection\n- Ask one thing at a time`));
+      }, TIMEOUT_MS);
+    });
+
+    const chatPromise = this.chatInternal(userMessage);
+
+    try {
+      return await Promise.race([chatPromise, timeoutPromise]);
+    } catch (error: any) {
+      console.error('❌ Chat timeout or error:', error);
+      const { logAction } = await import('./action-logger');
+      logAction('AI-Timeout', `Timeout after ${TIMEOUT_MS}ms`, false, error.message, TIMEOUT_MS, {
+        query: userMessage,
+        queryLength: userMessage.length
+      });
+      
+      return {
+        text: error.message || "Request timed out. Please try a simpler question or check your internet connection.",
+        source: 'fallback',
+      };
+    }
+  }
+
+  private async chatInternal(userMessage: string): Promise<LightAIResponse> {
+
     try {
       console.log('💭 Light AI processing (Maximum Intelligence Mode):', userMessage);
 
