@@ -1,66 +1,16 @@
 ﻿/**
- * Root layout — handles first-run setup and lock-screen routing.
- * 
- * CRITICAL FIX: All initialization moved to async functions to prevent blocking
- * GENESIS PRIME: Epic mech power-up animation on every launch
+ * Root layout — MINIMAL VERSION FOR DEBUGGING
+ * Stripped down to bare essentials to identify crash cause
  */
 import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { StyleSheet, View, Text, Pressable } from "react-native";
 import * as Notifications from "expo-notifications";
-import { isSetupDone } from "../src/lib/vault";
-import { getDb } from "../src/lib/db";
-import { useAppStore } from "../src/store/appStore";
 import { router } from "expo-router";
-import { initializeNotifications } from "../src/lib/notificationSetup";
-import { initializeTraining } from "../src/lib/initialize-training";
-import { loadUserPreferences } from "../src/lib/config-loader";
-import SplashAnimation from "./splash-animation";
-
-/**
- * Load API keys safely without blocking startup
- * Wraps synchronous require() in async function to prevent crashes
- */
-async function loadAPIKeysAsync(): Promise<void> {
-  return new Promise((resolve) => {
-    // Defer to next tick to avoid blocking main thread
-    setTimeout(async () => {
-      try {
-        // Try loading local API keys file (development)
-        try {
-          const apiKeysModule = require("../src/config/init-api-keys.local");
-          if (apiKeysModule.initializeMyAPIKeys) {
-            console.log('[Setup] 🔑 Loading local API keys...');
-            await apiKeysModule.initializeMyAPIKeys();
-          }
-          if (apiKeysModule.loadSavedAPIKeys) {
-            await apiKeysModule.loadSavedAPIKeys();
-          }
-          console.log('[Setup] ✅ Local API keys loaded');
-        } catch (localErr) {
-          // No local file - try default
-          console.log('[Setup] ℹ️ No local API keys file found, trying default...');
-          try {
-            const apiKeysModule = require("../src/config/init-api-keys");
-            if (apiKeysModule.loadSavedAPIKeys) {
-              await apiKeysModule.loadSavedAPIKeys();
-            }
-          } catch (defaultErr) {
-            console.log('[Setup] ℹ️ No API keys module found - will use defaults');
-          }
-        }
-      } catch (error) {
-        console.warn('[Setup] ⚠️ Error loading API keys:', error);
-        // Don't block startup if API keys fail to load
-      }
-      resolve();
-    }, 50);
-  });
-}
+import { useAppStore } from "../src/store/appStore";
 
 export default function RootLayout() {
-  const [showSplash, setShowSplash] = useState(true);
   const [ready, setReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState<"/setup" | "/lock" | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -69,50 +19,60 @@ export default function RootLayout() {
   useEffect(() => {
     (async () => {
       try {
-        console.log('[RootLayout] 🚀 Starting app initialization...');
+        console.log('[RootLayout] 🚀 MINIMAL VERSION - Starting...');
         
-        // 1. Load API keys asynchronously (won't block)
-        console.log('[RootLayout] 🔑 Loading API keys...');
-        await loadAPIKeysAsync();
-        
-        // 2. Initialize database (critical - must succeed)
-        console.log('[RootLayout] 💾 Initializing database...');
-        await getDb();
-        
-        // 3. Initialize notifications (channels, permissions)
-        console.log('[RootLayout] 🔔 Setting up notifications...');
-        await initializeNotifications();
-        
-        // 4. Load user preferences (AI confidence, etc.)
-        console.log('[RootLayout] ⚙️ Loading user preferences...');
-        await loadUserPreferences();
-        
-        // 5. Start Light AI training in background (DON'T WAIT FOR IT)
-        console.log('[RootLayout] 🎓 Starting Light AI training (background)...');
-        initializeTraining().catch(err => {
-          console.warn('[RootLayout] ⚠️ Light AI training failed:', err);
-          // App continues working - training failure is not critical
-        });
-        
-        // 6. Check setup status and determine initial route
-        console.log('[RootLayout] 🔍 Checking setup status...');
-        const setup = await isSetupDone();
-        setSetupDone(setup);
-        
-        if (!setup) {
-          console.log('[RootLayout] 📝 Setup not complete - showing setup screen');
-          setInitialRoute("/setup");
-        } else {
-          console.log('[RootLayout] 🔒 Setup complete - showing lock screen');
-          setLocked(true);
-          setInitialRoute("/lock");
+        // MINIMAL INITIALIZATION - only what's absolutely necessary
+        try {
+          const { isSetupDone } = await import("../src/lib/vault");
+          const { getDb } = await import("../src/lib/db");
+          
+          console.log('[RootLayout] 💾 Init database...');
+          await getDb();
+          
+          console.log('[RootLayout] 🔍 Check setup...');
+          const setup = await isSetupDone();
+          setSetupDone(setup);
+          
+          if (!setup) {
+            console.log('[RootLayout] → Setup screen');
+            setInitialRoute("/setup");
+          } else {
+            console.log('[RootLayout] → Lock screen');
+            setLocked(true);
+            setInitialRoute("/lock");
+          }
+          
+          // Start background tasks AFTER app is ready
+          setTimeout(async () => {
+            try {
+              console.log('[RootLayout] 🔔 Init notifications (background)...');
+              const { initializeNotifications } = await import("../src/lib/notificationSetup");
+              await initializeNotifications();
+            } catch (err) {
+              console.warn('[RootLayout] Notifications failed:', err);
+            }
+            
+            try {
+              console.log('[RootLayout] ⚙️ Load preferences (background)...');
+              const { loadUserPreferences } = await import("../src/lib/config-loader");
+              await loadUserPreferences();
+            } catch (err) {
+              console.warn('[RootLayout] Preferences failed:', err);
+            }
+            
+            // Skip training data for now - it's causing crashes
+            console.log('[RootLayout] ⏭️ Skipping training data (too large)');
+          }, 1000);
+          
+          console.log('[RootLayout] ✅ Minimal init complete!');
+        } catch (innerErr) {
+          console.error('[RootLayout] Inner error:', innerErr);
+          throw innerErr;
         }
         
-        console.log('[RootLayout] ✅ Initialization complete!');
       } catch (err) {
-        console.error('[RootLayout] ❌ CRITICAL ERROR during app initialization:', err);
+        console.error('[RootLayout] ❌ CRASH:', err);
         setError(err as Error);
-        // If anything fails, go to setup so user isn't stuck
         setInitialRoute("/setup");
       } finally {
         setReady(true);
@@ -121,16 +81,11 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (ready && initialRoute && !showSplash) {
-      console.log(`[RootLayout] 🧭 Navigating to ${initialRoute}`);
+    if (ready && initialRoute) {
+      console.log(`[RootLayout] 🧭 Navigate to ${initialRoute}`);
       router.replace(initialRoute);
     }
-  }, [ready, initialRoute, showSplash]);
-
-  const handleSplashComplete = () => {
-    console.log('[RootLayout] 🤖 Genesis Prime power-up complete!');
-    setShowSplash(false);
-  };
+  }, [ready, initialRoute]);
 
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -142,74 +97,44 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  // Error fallback — if something goes wrong, show details and retry option
+  // Error screen
   if (error) {
     return (
       <GestureHandlerRootView style={styles.root}>
         <View style={styles.errorContainer}>
-          <Text style={styles.errorTitle}>💥 Light Failed to Start</Text>
-          <Text style={styles.errorText}>Something went wrong during initialization.</Text>
-          {error && (
-            <>
-              <Text style={styles.errorDetails}>{String(error.message)}</Text>
-              {error.stack && (
-                <Text style={styles.errorStack} numberOfLines={5}>
-                  {String(error.stack)}
-                </Text>
-              )}
-            </>
-          )}
+          <Text style={styles.errorTitle}>💥 App Crashed</Text>
+          <Text style={styles.errorText}>{String(error.message)}</Text>
+          <Text style={styles.errorStack} numberOfLines={10}>
+            {String(error.stack)}
+          </Text>
           <Pressable 
             style={styles.retryBtn} 
             onPress={() => {
-              console.log('[RootLayout] 🔄 Retrying initialization...');
               setError(null);
               setReady(false);
               setInitialRoute(null);
-              // Force reload
-              if (typeof window !== "undefined") {
-                (window as any).location?.reload();
-              }
             }}
           >
             <Text style={styles.retryText}>Retry</Text>
-          </Pressable>
-          <Pressable 
-            style={[styles.retryBtn, styles.skipBtn]} 
-            onPress={() => {
-              console.log('[RootLayout] ⏭️ Skipping to setup...');
-              setError(null);
-              setReady(true);
-              setInitialRoute("/setup");
-            }}
-          >
-            <Text style={styles.retryText}>Skip to Setup</Text>
           </Pressable>
         </View>
       </GestureHandlerRootView>
     );
   }
 
-  // Show Genesis Prime power-up animation
-  if (showSplash) {
-    return (
-      <GestureHandlerRootView style={styles.root}>
-        <SplashAnimation onComplete={handleSplashComplete} />
-      </GestureHandlerRootView>
-    );
-  }
-
+  // Loading screen
   if (!ready) {
     return (
       <GestureHandlerRootView style={styles.root}>
         <View style={[styles.root, styles.loadingContainer]}>
           <Text style={styles.loadingText}>Light</Text>
-          <Text style={styles.loadingSubtext}>Initializing...</Text>
+          <Text style={styles.loadingSubtext}>Starting...</Text>
         </View>
       </GestureHandlerRootView>
     );
   }
 
+  // Main app
   return (
     <GestureHandlerRootView style={styles.root}>
       <Stack screenOptions={{ headerShown: false, animation: "fade" }}>
@@ -222,10 +147,7 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { 
-    flex: 1, 
-    backgroundColor: "#050810" 
-  },
+  root: { flex: 1, backgroundColor: "#050810" },
   loadingContainer: {
     justifyContent: "center",
     alignItems: "center",
@@ -251,38 +173,24 @@ const styles = StyleSheet.create({
     fontWeight: "700",
     color: "#EF4444",
     marginBottom: 16,
-    textAlign: "center",
   },
   errorText: {
-    fontSize: 16,
+    fontSize: 14,
     color: "#CBD5E1",
     marginBottom: 16,
     textAlign: "center",
   },
-  errorDetails: {
-    fontSize: 14,
-    color: "#94A3B8",
-    marginBottom: 16,
-    textAlign: "center",
-    fontFamily: "monospace",
-  },
   errorStack: {
-    fontSize: 11,
+    fontSize: 10,
     color: "#64748B",
     marginBottom: 24,
-    textAlign: "left",
     fontFamily: "monospace",
-    maxWidth: "100%",
   },
   retryBtn: {
     backgroundColor: "#3B82F6",
     paddingHorizontal: 32,
     paddingVertical: 12,
     borderRadius: 8,
-    marginTop: 8,
-  },
-  skipBtn: {
-    backgroundColor: "#64748B",
   },
   retryText: {
     color: "#FFFFFF",
