@@ -1,6 +1,9 @@
-/**
+﻿/**
  * Initialize Training Data
  * Load and process training data on first app launch
+ * 
+ * CRITICAL FIX: Deferred training data loading to prevent app crashes
+ * The 9.87MB training JSON file is loaded ONLY when needed, not at startup
  */
 
 import { patternLearner, TrainingExample } from './light-pattern-learner';
@@ -8,27 +11,50 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 
 const TRAINING_INITIALIZED_KEY = '@light_training_initialized';
 
-// Import training data (in React Native, you need to require JSON files)
-// This will be bundled with the app
-// Use ULTIMATE training data (44,000+ examples for maximum intelligence!)
-// LAZY LOAD: Only load when actually needed to prevent startup crashes
+// LAZY LOAD: Training data is loaded on-demand, not at startup
 let trainingData: any[] | null = null;
+let trainingDataPromise: Promise<any[]> | null = null;
 
-function loadTrainingData(): any[] {
-  if (trainingData === null) {
-    try {
-      trainingData = require('../data/light_training_ultimate.json');
-      console.log(`📚 Loaded ${trainingData.length} training examples`);
-    } catch (error) {
-      console.error('❌ Failed to load training data:', error);
-      trainingData = []; // Empty array fallback
-    }
+/**
+ * Async training data loader - loads the 9.87MB JSON file in background
+ * This prevents blocking the main thread during app startup
+ */
+async function loadTrainingDataAsync(): Promise<any[]> {
+  // If already loaded, return cached data
+  if (trainingData !== null) {
+    return trainingData;
   }
-  return trainingData;
+
+  // If loading in progress, return existing promise
+  if (trainingDataPromise !== null) {
+    return trainingDataPromise;
+  }
+
+  // Start loading in background
+  trainingDataPromise = new Promise((resolve) => {
+    // Use setTimeout to defer the synchronous require() to next tick
+    // This prevents blocking the main thread during app initialization
+    setTimeout(() => {
+      try {
+        console.log('[Training] 📥 Loading training data file (9.87MB)...');
+        const data = require('../data/light_training_ultimate.json');
+        trainingData = data;
+        console.log(`[Training] ✅ Loaded ${data.length} training examples`);
+        resolve(data);
+      } catch (error) {
+        console.error('[Training] ❌ Failed to load training data:', error);
+        trainingData = []; // Empty array fallback
+        resolve([]);
+      }
+    }, 100); // Small delay to let app finish initial render
+  });
+
+  return trainingDataPromise;
 }
 
 /**
  * Initialize training data on first launch
+ * This runs in background and never blocks the app startup
  */
 export async function initializeTraining(): Promise<void> {
   try {
@@ -36,15 +62,21 @@ export async function initializeTraining(): Promise<void> {
     const initialized = await AsyncStorage.getItem(TRAINING_INITIALIZED_KEY);
     
     if (initialized === 'true') {
-      console.log('✅ Training data already initialized');
+      console.log('[Training] ✅ Training data already initialized');
       return;
     }
 
-    console.log('🚀 First launch - initializing training data...');
+    console.log('[Training] 🚀 First launch - initializing training data in background...');
     
-    // Load training data
-    const data = loadTrainingData();
-    console.log(`📚 Processing ${data.length} training examples...`);
+    // Load training data asynchronously (won't block startup)
+    const data = await loadTrainingDataAsync();
+    
+    if (data.length === 0) {
+      console.warn('[Training] ⚠️ No training data loaded - AI will have limited knowledge');
+      return;
+    }
+
+    console.log(`[Training] 📚 Processing ${data.length} training examples...`);
 
     // Process in batches to avoid blocking UI
     const batchSize = 100;
@@ -55,7 +87,9 @@ export async function initializeTraining(): Promise<void> {
       await patternLearner.learnFromExamples(batch);
       processed += batch.length;
       
-      console.log(`📊 Processed ${processed}/${data.length} examples (${Math.round(processed / data.length * 100)}%)`);
+      if (processed % 1000 === 0) {
+        console.log(`[Training] 📊 Processed ${processed}/${data.length} examples (${Math.round(processed / data.length * 100)}%)`);
+      }
       
       // Allow UI to breathe between batches
       await new Promise(resolve => setTimeout(resolve, 10));
@@ -64,10 +98,10 @@ export async function initializeTraining(): Promise<void> {
     // Mark as initialized
     await AsyncStorage.setItem(TRAINING_INITIALIZED_KEY, 'true');
     
-    console.log('✅ Training initialization complete!');
-    console.log(`🎓 Light AI is now trained with ${data.length} examples`);
+    console.log('[Training] ✅ Training initialization complete!');
+    console.log(`[Training] 🎓 Light AI is now trained with ${data.length} examples`);
   } catch (error) {
-    console.error('❌ Failed to initialize training:', error);
+    console.error('[Training] ❌ Failed to initialize training:', error);
     // Don't throw - app should still work, just with less knowledge
   }
 }
@@ -78,7 +112,9 @@ export async function initializeTraining(): Promise<void> {
 export async function resetTraining(): Promise<void> {
   await AsyncStorage.removeItem(TRAINING_INITIALIZED_KEY);
   await patternLearner.clearPatterns();
-  console.log('🗑️ Training data reset');
+  trainingData = null;
+  trainingDataPromise = null;
+  console.log('[Training] 🗑️ Training data reset');
 }
 
 /**
@@ -91,11 +127,14 @@ export async function getTrainingStatus(): Promise<{
 }> {
   const initialized = await AsyncStorage.getItem(TRAINING_INITIALIZED_KEY);
   const patterns = patternLearner.getAllPatterns();
-  const data = loadTrainingData();
+  
+  // Don't load training data just to check count - it's expensive
+  // Just return 0 if not loaded yet
+  const examplesCount = trainingData?.length || 0;
   
   return {
     initialized: initialized === 'true',
-    examplesCount: data.length,
+    examplesCount,
     patternsCount: patterns.length,
   };
 }

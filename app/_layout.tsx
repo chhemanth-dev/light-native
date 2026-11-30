@@ -1,5 +1,7 @@
-/**
+﻿/**
  * Root layout — handles first-run setup and lock-screen routing.
+ * 
+ * CRITICAL FIX: All initialization moved to async functions to prevent blocking
  */
 import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
@@ -14,73 +16,100 @@ import { initializeNotifications } from "../src/lib/notificationSetup";
 import { initializeTraining } from "../src/lib/initialize-training";
 import { loadUserPreferences } from "../src/lib/config-loader";
 
-// Optional: Load API keys if local file exists (git-ignored for security)
-let initializeMyAPIKeys: (() => Promise<void>) | null = null;
-let loadSavedAPIKeys: (() => Promise<void>) | null = null;
-try {
-  const apiKeysModule = require("../src/config/init-api-keys.local");
-  initializeMyAPIKeys = apiKeysModule.initializeMyAPIKeys;
-  loadSavedAPIKeys = apiKeysModule.loadSavedAPIKeys;
-} catch (e) {
-  // Fallback to default module (no .local file)
-  try {
-    const apiKeysModule = require("../src/config/init-api-keys");
-    loadSavedAPIKeys = apiKeysModule.loadSavedAPIKeys;
-  } catch (err) {
-    console.warn('[Setup] Could not load API keys module');
-  }
+/**
+ * Load API keys safely without blocking startup
+ * Wraps synchronous require() in async function to prevent crashes
+ */
+async function loadAPIKeysAsync(): Promise<void> {
+  return new Promise((resolve) => {
+    // Defer to next tick to avoid blocking main thread
+    setTimeout(async () => {
+      try {
+        // Try loading local API keys file (development)
+        try {
+          const apiKeysModule = require("../src/config/init-api-keys.local");
+          if (apiKeysModule.initializeMyAPIKeys) {
+            console.log('[Setup] 🔑 Loading local API keys...');
+            await apiKeysModule.initializeMyAPIKeys();
+          }
+          if (apiKeysModule.loadSavedAPIKeys) {
+            await apiKeysModule.loadSavedAPIKeys();
+          }
+          console.log('[Setup] ✅ Local API keys loaded');
+        } catch (localErr) {
+          // No local file - try default
+          console.log('[Setup] ℹ️ No local API keys file found, trying default...');
+          try {
+            const apiKeysModule = require("../src/config/init-api-keys");
+            if (apiKeysModule.loadSavedAPIKeys) {
+              await apiKeysModule.loadSavedAPIKeys();
+            }
+          } catch (defaultErr) {
+            console.log('[Setup] ℹ️ No API keys module found - will use defaults');
+          }
+        }
+      } catch (error) {
+        console.warn('[Setup] ⚠️ Error loading API keys:', error);
+        // Don't block startup if API keys fail to load
+      }
+      resolve();
+    }, 50);
+  });
 }
 
 export default function RootLayout() {
   const [ready, setReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState<"/setup" | "/lock" | null>(null);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<Error | null>(null);
   const { setSetupDone, setLocked } = useAppStore();
 
   useEffect(() => {
     (async () => {
       try {
-        // Initialize API keys FIRST
-        // 1. Load from local file if available (for development)
-        if (initializeMyAPIKeys) {
-          await initializeMyAPIKeys();
-        }
+        console.log('[RootLayout] 🚀 Starting app initialization...');
         
-        // 2. Load saved keys from secure storage (for production use)
-        if (loadSavedAPIKeys) {
-          await loadSavedAPIKeys();
-        }
+        // 1. Load API keys asynchronously (won't block)
+        console.log('[RootLayout] 🔑 Loading API keys...');
+        await loadAPIKeysAsync();
         
-        // Initialize Light AI training data (on first launch)
-        // Run in background - don't await, don't block startup
-        console.log("[RootLayout] 🚀 Starting Light AI training (background)...");
-        initializeTraining().catch(err => {
-          console.warn("[RootLayout] ⚠️ Light AI training initialization failed:", err);
-          // Don't block app startup if training fails
-        });
+        // 2. Initialize database (critical - must succeed)
+        console.log('[RootLayout] 💾 Initializing database...');
+        await getDb();
         
-        // Load user preferences (AI confidence, etc.)
-        console.log("[RootLayout] 📋 Loading user preferences...");
-        await loadUserPreferences();
-        
-        // Initialize notifications (channels, permissions, handler)
+        // 3. Initialize notifications (channels, permissions)
+        console.log('[RootLayout] 🔔 Setting up notifications...');
         await initializeNotifications();
         
-        // Then initialize database and check setup status
-        await getDb();
+        // 4. Load user preferences (AI confidence, etc.)
+        console.log('[RootLayout] ⚙️ Loading user preferences...');
+        await loadUserPreferences();
+        
+        // 5. Start Light AI training in background (DON'T WAIT FOR IT)
+        console.log('[RootLayout] 🎓 Starting Light AI training (background)...');
+        initializeTraining().catch(err => {
+          console.warn('[RootLayout] ⚠️ Light AI training failed:', err);
+          // App continues working - training failure is not critical
+        });
+        
+        // 6. Check setup status and determine initial route
+        console.log('[RootLayout] 🔍 Checking setup status...');
         const setup = await isSetupDone();
         setSetupDone(setup);
+        
         if (!setup) {
+          console.log('[RootLayout] 📝 Setup not complete - showing setup screen');
           setInitialRoute("/setup");
         } else {
+          console.log('[RootLayout] 🔒 Setup complete - showing lock screen');
           setLocked(true);
           setInitialRoute("/lock");
         }
+        
+        console.log('[RootLayout] ✅ Initialization complete!');
       } catch (err) {
-        console.error("❌ CRITICAL ERROR during app initialization:", err);
-        // Set error with details so user can see what failed
-        setError(err as any);
-        // If anything fails, go to setup so the user isn't stuck
+        console.error('[RootLayout] ❌ CRITICAL ERROR during app initialization:', err);
+        setError(err as Error);
+        // If anything fails, go to setup so user isn't stuck
         setInitialRoute("/setup");
       } finally {
         setReady(true);
@@ -90,6 +119,7 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (ready && initialRoute) {
+      console.log(`[RootLayout] 🧭 Navigating to ${initialRoute}`);
       router.replace(initialRoute);
     }
   }, [ready, initialRoute]);
@@ -104,23 +134,48 @@ export default function RootLayout() {
     return () => sub.remove();
   }, []);
 
-  // Error fallback — if something goes wrong, show a retry button
+  // Error fallback — if something goes wrong, show details and retry option
   if (error) {
     return (
       <GestureHandlerRootView style={styles.root}>
         <View style={styles.errorContainer}>
-          <Text style={styles.errorTitle}>Light Failed to Start</Text>
+          <Text style={styles.errorTitle}>💥 Light Failed to Start</Text>
           <Text style={styles.errorText}>Something went wrong during initialization.</Text>
-          {error && typeof error === 'object' && 'message' in error && (
-            <Text style={styles.errorDetails}>{String(error.message)}</Text>
+          {error && (
+            <>
+              <Text style={styles.errorDetails}>{String(error.message)}</Text>
+              {error.stack && (
+                <Text style={styles.errorStack} numberOfLines={5}>
+                  {String(error.stack)}
+                </Text>
+              )}
+            </>
           )}
-          <Pressable style={styles.retryBtn} onPress={() => {
-            setError(false);
-            setReady(false);
-            // Reload the window
-            if (typeof window !== "undefined") window.location.reload();
-          }}>
+          <Pressable 
+            style={styles.retryBtn} 
+            onPress={() => {
+              console.log('[RootLayout] 🔄 Retrying initialization...');
+              setError(null);
+              setReady(false);
+              setInitialRoute(null);
+              // Force reload
+              if (typeof window !== "undefined") {
+                (window as any).location?.reload();
+              }
+            }}
+          >
             <Text style={styles.retryText}>Retry</Text>
+          </Pressable>
+          <Pressable 
+            style={[styles.retryBtn, styles.skipBtn]} 
+            onPress={() => {
+              console.log('[RootLayout] ⏭️ Skipping to setup...');
+              setError(null);
+              setReady(true);
+              setInitialRoute("/setup");
+            }}
+          >
+            <Text style={styles.retryText}>Skip to Setup</Text>
           </Pressable>
         </View>
       </GestureHandlerRootView>
@@ -130,7 +185,10 @@ export default function RootLayout() {
   if (!ready) {
     return (
       <GestureHandlerRootView style={styles.root}>
-        <View style={styles.root} />
+        <View style={[styles.root, styles.loadingContainer]}>
+          <Text style={styles.loadingText}>Light</Text>
+          <Text style={styles.loadingSubtext}>Initializing...</Text>
+        </View>
       </GestureHandlerRootView>
     );
   }
@@ -147,17 +205,71 @@ export default function RootLayout() {
 }
 
 const styles = StyleSheet.create({
-  root: { flex: 1, backgroundColor: "#050810" },
-  errorContainer: { flex: 1, alignItems: "center", justifyContent: "center", gap: 12, padding: 20 },
-  errorTitle: { color: "#EF4444", fontSize: 18, fontWeight: "bold", textAlign: "center" },
-  errorText: { color: "#64748B", fontSize: 14, textAlign: "center" },
-  errorDetails: { color: "#94A3B8", fontSize: 12, textAlign: "center", fontFamily: "monospace", marginTop: 8 },
-  retryBtn: {
-    backgroundColor: "#1D4ED8",
-    borderRadius: 12,
-    paddingHorizontal: 24,
-    paddingVertical: 14,
-    marginTop: 12,
+  root: { 
+    flex: 1, 
+    backgroundColor: "#050810" 
   },
-  retryText: { color: "#fff", fontSize: 15, fontWeight: "600" },
+  loadingContainer: {
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  loadingText: {
+    fontSize: 48,
+    fontWeight: "700",
+    color: "#3B82F6",
+    marginBottom: 8,
+  },
+  loadingSubtext: {
+    fontSize: 14,
+    color: "#94A3B8",
+  },
+  errorContainer: {
+    flex: 1,
+    justifyContent: "center",
+    alignItems: "center",
+    padding: 24,
+  },
+  errorTitle: {
+    fontSize: 24,
+    fontWeight: "700",
+    color: "#EF4444",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  errorText: {
+    fontSize: 16,
+    color: "#CBD5E1",
+    marginBottom: 16,
+    textAlign: "center",
+  },
+  errorDetails: {
+    fontSize: 14,
+    color: "#94A3B8",
+    marginBottom: 16,
+    textAlign: "center",
+    fontFamily: "monospace",
+  },
+  errorStack: {
+    fontSize: 11,
+    color: "#64748B",
+    marginBottom: 24,
+    textAlign: "left",
+    fontFamily: "monospace",
+    maxWidth: "100%",
+  },
+  retryBtn: {
+    backgroundColor: "#3B82F6",
+    paddingHorizontal: 32,
+    paddingVertical: 12,
+    borderRadius: 8,
+    marginTop: 8,
+  },
+  skipBtn: {
+    backgroundColor: "#64748B",
+  },
+  retryText: {
+    color: "#FFFFFF",
+    fontSize: 16,
+    fontWeight: "600",
+  },
 });
