@@ -2,6 +2,7 @@
  * Root layout — handles first-run setup and lock-screen routing.
  * 
  * CRITICAL FIX: All initialization moved to async functions to prevent blocking
+ * GENESIS PRIME: Epic mech power-up animation on every launch
  */
 import { useEffect, useState } from "react";
 import { Stack } from "expo-router";
@@ -15,6 +16,7 @@ import { router } from "expo-router";
 import { initializeNotifications } from "../src/lib/notificationSetup";
 import { initializeTraining } from "../src/lib/initialize-training";
 import { loadUserPreferences } from "../src/lib/config-loader";
+import SplashAnimation from "./splash-animation";
 
 /**
  * Load API keys safely without blocking startup
@@ -58,6 +60,7 @@ async function loadAPIKeysAsync(): Promise<void> {
 }
 
 export default function RootLayout() {
+  const [showSplash, setShowSplash] = useState(true);
   const [ready, setReady] = useState(false);
   const [initialRoute, setInitialRoute] = useState<"/setup" | "/lock" | null>(null);
   const [error, setError] = useState<Error | null>(null);
@@ -118,11 +121,16 @@ export default function RootLayout() {
   }, []);
 
   useEffect(() => {
-    if (ready && initialRoute) {
+    if (ready && initialRoute && !showSplash) {
       console.log(`[RootLayout] 🧭 Navigating to ${initialRoute}`);
       router.replace(initialRoute);
     }
-  }, [ready, initialRoute]);
+  }, [ready, initialRoute, showSplash]);
+
+  const handleSplashComplete = () => {
+    console.log('[RootLayout] 🤖 Genesis Prime power-up complete!');
+    setShowSplash(false);
+  };
 
   useEffect(() => {
     const sub = Notifications.addNotificationResponseReceivedListener((response) => {
@@ -178,6 +186,15 @@ export default function RootLayout() {
             <Text style={styles.retryText}>Skip to Setup</Text>
           </Pressable>
         </View>
+      </GestureHandlerRootView>
+    );
+  }
+
+  // Show Genesis Prime power-up animation
+  if (showSplash) {
+    return (
+      <GestureHandlerRootView style={styles.root}>
+        <SplashAnimation onComplete={handleSplashComplete} />
       </GestureHandlerRootView>
     );
   }
