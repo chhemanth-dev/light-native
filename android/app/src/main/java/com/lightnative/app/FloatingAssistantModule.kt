@@ -11,8 +11,26 @@ import com.facebook.react.bridge.ReactMethod
 class FloatingAssistantModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
   private val appContext: ReactApplicationContext = reactContext
+  private var isInitialized = false
 
   override fun getName(): String = "FloatingAssistantModule"
+
+  override fun initialize() {
+    super.initialize()
+    try {
+      // Currently no initialization code needed
+      // But we're adding the wrapper preemptively
+      
+      isInitialized = true
+      android.util.Log.d("FloatingAssistantModule", "✅ Module initialized successfully")
+    } catch (e: IllegalArgumentException) {
+      android.util.Log.e("FloatingAssistantModule", "⚠️ Initialization failed - component already registered: ${e.message}", e)
+    } catch (e: SecurityException) {
+      android.util.Log.e("FloatingAssistantModule", "⚠️ Initialization failed - missing permission: ${e.message}", e)
+    } catch (e: Exception) {
+      android.util.Log.e("FloatingAssistantModule", "⚠️ Initialization failed - unexpected error: ${e.message}", e)
+    }
+  }
 
   @ReactMethod
   fun checkOverlayPermission(promise: Promise) {

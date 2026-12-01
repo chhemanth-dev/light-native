@@ -21,14 +21,26 @@ class AccessibilityModule(private val reactContext: ReactApplicationContext) : R
 
     private var pendingActionPromise: Promise? = null
     private val actionTimeoutHandler = Handler(Looper.getMainLooper())
+    private var isInitialized = false
 
     override fun getName(): String = "AccessibilityModule"
 
     override fun initialize() {
         super.initialize()
-        // Register broadcast receiver to get results from accessibility service
-        val filter = IntentFilter("com.lightnative.app.ACCESSIBILITY_RESULT")
-        reactContext.registerReceiver(actionResultReceiver, filter)
+        try {
+            // Register broadcast receiver to get results from accessibility service
+            val filter = IntentFilter("com.lightnative.app.ACCESSIBILITY_RESULT")
+            reactContext.registerReceiver(actionResultReceiver, filter)
+            
+            isInitialized = true
+            android.util.Log.d("AccessibilityModule", "✅ Module initialized successfully")
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.e("AccessibilityModule", "⚠️ Initialization failed - component already registered: ${e.message}", e)
+        } catch (e: SecurityException) {
+            android.util.Log.e("AccessibilityModule", "⚠️ Initialization failed - missing permission: ${e.message}", e)
+        } catch (e: Exception) {
+            android.util.Log.e("AccessibilityModule", "⚠️ Initialization failed - unexpected error: ${e.message}", e)
+        }
     }
 
     override fun onCatalystInstanceDestroy() {

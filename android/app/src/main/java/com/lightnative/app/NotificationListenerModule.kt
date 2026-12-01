@@ -9,7 +9,24 @@ import com.facebook.react.modules.core.DeviceEventManagerModule
 
 class NotificationListenerModule(reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
+    private var isInitialized = false
+
     override fun getName(): String = "NotificationListenerModule"
+
+    override fun initialize() {
+        super.initialize()
+        try {
+            // Module initialization - no receivers or listeners to register yet
+            isInitialized = true
+            android.util.Log.d("NotificationListenerModule", "✅ Module initialized successfully")
+        } catch (e: IllegalArgumentException) {
+            android.util.Log.e("NotificationListenerModule", "⚠️ Initialization failed - component already registered: ${e.message}", e)
+        } catch (e: SecurityException) {
+            android.util.Log.e("NotificationListenerModule", "⚠️ Initialization failed - missing permission: ${e.message}", e)
+        } catch (e: Exception) {
+            android.util.Log.e("NotificationListenerModule", "⚠️ Initialization failed - unexpected error: ${e.message}", e)
+        }
+    }
 
     /**
      * Check if our NotificationListenerService is enabled

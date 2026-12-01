@@ -11,8 +11,26 @@ class LightScreenModule(reactContext: ReactApplicationContext) : ReactContextBas
 
   override fun getName(): String = "LightScreen"
 
+  private var isInitialized = false
   private val notEnabledMessage = "Enable Light in Settings > Accessibility first."
   private val sessionInactiveMessage = "Screen access needs an active Light session. Tap the floating orb first."
+
+  override fun initialize() {
+    super.initialize()
+    try {
+      // Currently no initialization code needed
+      // But we're adding the wrapper preemptively
+      
+      isInitialized = true
+      android.util.Log.d("LightScreenModule", "✅ Module initialized successfully")
+    } catch (e: IllegalArgumentException) {
+      android.util.Log.e("LightScreenModule", "⚠️ Initialization failed - component already registered: ${e.message}", e)
+    } catch (e: SecurityException) {
+      android.util.Log.e("LightScreenModule", "⚠️ Initialization failed - missing permission: ${e.message}", e)
+    } catch (e: Exception) {
+      android.util.Log.e("LightScreenModule", "⚠️ Initialization failed - unexpected error: ${e.message}", e)
+    }
+  }
 
   @ReactMethod
   fun isServiceEnabled(promise: Promise) {

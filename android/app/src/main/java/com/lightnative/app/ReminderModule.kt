@@ -14,7 +14,20 @@ import com.facebook.react.bridge.*
  */
 class ReminderModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
+    private var isInitialized = false
+
     override fun getName(): String = "ReminderModule"
+
+    override fun initialize() {
+        try {
+            super.initialize()
+            isInitialized = true
+            android.util.Log.d("ReminderModule", "Module initialized successfully")
+        } catch (e: Exception) {
+            android.util.Log.e("ReminderModule", "Failed to initialize module", e)
+            isInitialized = false
+        }
+    }
 
     /**
      * Set a reminder (alarm)

@@ -2,6 +2,7 @@ package com.lightnative.app
 
 import android.content.ContentResolver
 import android.provider.ContactsContract
+import android.util.Log
 import com.facebook.react.bridge.*
 
 /**
@@ -10,7 +11,21 @@ import com.facebook.react.bridge.*
  */
 class ContactsModule(private val reactContext: ReactApplicationContext) : ReactContextBaseJavaModule(reactContext) {
 
+    private var isInitialized = false
+
     override fun getName(): String = "ContactsModule"
+
+    override fun initialize() {
+        super.initialize()
+        try {
+            // Perform any initialization logic here if needed
+            isInitialized = true
+            Log.d(TAG, "ContactsModule initialized successfully")
+        } catch (e: Exception) {
+            isInitialized = false
+            Log.e(TAG, "ContactsModule initialization failed", e)
+        }
+    }
 
     /**
      * Get all contacts with phone numbers
@@ -180,5 +195,6 @@ class ContactsModule(private val reactContext: ReactApplicationContext) : ReactC
 
     companion object {
         private const val REQUEST_CONTACTS_PERMISSION = 1001
+        private const val TAG = "ContactsModule"
     }
 }
