@@ -38,7 +38,7 @@ export default function RootLayout() {
           // Check setup
           console.log('[RootLayout] Checking setup status...');
           setup = await isSetupDone();
-          console.log([RootLayout] Setup status: );
+          console.log(`[RootLayout] Setup status: ${setup}`);
           
         } catch (initError: any) {
           console.error('[RootLayout] ⚠️ Init error (non-fatal):', initError);
