@@ -591,10 +591,14 @@ export default function SplashAnimation({ onComplete }: SplashAnimationProps) {
             style={[
               styles.statusBarFill,
               {
-                width: powerSurge.interpolate({
-                  inputRange: [0, 1],
-                  outputRange: ["0%", "100%"],
-                }),
+                transform: [
+                  {
+                    scaleX: powerSurge.interpolate({
+                      inputRange: [0, 1],
+                      outputRange: [0, 1],
+                    }),
+                  },
+                ],
               },
             ]}
           />
@@ -988,6 +992,7 @@ const styles = StyleSheet.create({
     overflow: "hidden",
   },
   statusBarFill: {
+    width: "100%",
     height: "100%",
     backgroundColor: "#00D9FF",
     shadowColor: "#00D9FF",
