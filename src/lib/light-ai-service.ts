@@ -487,7 +487,7 @@ export class LightAIService {
       
       // Log error
       const { logError } = await import('./error-logger');
-      logError('LightAI', error, `Query: ${text}`);
+      logError('LightAI', error, `Query: ${userMessage}`);
       
       return {
         text: "I ran into an error processing that, sir. Please check Error Logs in Settings for details.",
@@ -968,3 +968,4 @@ export const lightAI = new LightAIService();
 
 // Export for convenience
 export { lightBrain, lightTeacher, patternLearner, storageManager };
+
