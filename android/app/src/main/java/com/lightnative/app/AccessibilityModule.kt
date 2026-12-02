@@ -1,4 +1,4 @@
-package com.lightnative.app
+﻿package com.lightnative.app
 
 import android.content.*
 import android.content.pm.PackageManager
@@ -30,7 +30,11 @@ class AccessibilityModule(private val reactContext: ReactApplicationContext) : R
         try {
             // Register broadcast receiver to get results from accessibility service
             val filter = IntentFilter("com.lightnative.app.ACCESSIBILITY_RESULT")
-            reactContext.registerReceiver(actionResultReceiver, filter)
+            if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.TIRAMISU) {
+                reactContext.registerReceiver(actionResultReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+            } else {
+                reactContext.registerReceiver(actionResultReceiver, filter)
+            }
             
             isInitialized = true
             android.util.Log.d("AccessibilityModule", "✅ Module initialized successfully")
