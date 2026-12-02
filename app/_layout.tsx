@@ -50,7 +50,7 @@ export default function RootLayout() {
         setInitialRoute(setup ? "/lock" : "/setup");
         if (setup) setLocked(true);
         
-        console.log([RootLayout] ✅ Core systems online. Route: );
+        console.log(`[RootLayout] ✅ Core systems online. Route: ${setup ? "/lock" : "/setup"}`);
         
         // Background tasks (after splash)
         setTimeout(async () => {
@@ -83,12 +83,12 @@ export default function RootLayout() {
 
   useEffect(() => {
     if (ready && initialRoute && !showSplash) {
-      console.log([RootLayout] Navigating to: );
+      console.log(`[RootLayout] Navigating to: ${initialRoute}`);
       try {
         router.replace(initialRoute);
       } catch (navError: any) {
         console.error('[RootLayout] Navigation error:', navError);
-        Alert.alert("Navigation Error", Could not navigate to : );
+        Alert.alert("Navigation Error", `Could not navigate to ${initialRoute}`);
       }
     }
   }, [ready, initialRoute, showSplash]);
