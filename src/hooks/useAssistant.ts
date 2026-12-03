@@ -99,7 +99,7 @@ export function useAssistant() {
 
     listeningRef.current = true;
     setAssistantState("listening");
-    console.log("[useAssistant] startListening() called");
+    console.log("[useAssistant] ? FIXED VERSION v2 - startListening() called with timeout");
 
     if (!_speechEmitter) {
       _speechEmitter = new NativeEventEmitter(SpeechModule);
