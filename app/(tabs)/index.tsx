@@ -13,6 +13,7 @@ import { useWakeWord } from "../../src/hooks/useWakeWord";
 import { useNotificationListener } from "../../src/hooks/useNotifications";
 import { useAppStore } from "../../src/store/appStore";
 import { OrbAnimation } from "../../src/components/OrbAnimation";
+import { OrbErrorBoundary } from "../../src/components/OrbErrorBoundary";
 import { TranscriptBubble } from "../../src/components/TranscriptBubble";
 import { AssistantStatusBar } from "../../src/components/StatusBar";
 import { DraftReplySheet } from "../../src/components/DraftReplySheet";
@@ -395,7 +396,9 @@ export default function HomeScreen() {
 
       {/* Orb */}
       <View style={styles.orbArea}>
-        <OrbAnimation state={assistantState} onPress={handleOrbPress} size={140} />
+        <OrbErrorBoundary>
+          <OrbAnimation state={assistantState} onPress={handleOrbPress} size={140} />
+        </OrbErrorBoundary>
         <Text style={styles.orbHint}>
           {assistantState === "idle"      ? (micGranted ? "tap to speak" : "tap to allow mic")
           : assistantState === "listening" ? "listening..."

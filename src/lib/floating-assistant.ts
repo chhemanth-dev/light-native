@@ -26,6 +26,12 @@ class FloatingAssistantManager {
       return false;
     }
 
+    // Check if module is available
+    if (!FloatingAssistantModule) {
+      console.error('[FloatingAssistant] FloatingAssistantModule not available - native module not loaded');
+      return false;
+    }
+
     // Request overlay permission
     const hasPermission = await this.requestOverlayPermission();
     if (!hasPermission) {
@@ -68,6 +74,10 @@ class FloatingAssistantManager {
     }
 
     try {
+      if (!FloatingAssistantModule) {
+        console.warn("[FloatingAssistant] Module not available");
+        return;
+      }
       await FloatingAssistantModule.stopFloating();
       this.active = false;
       
@@ -90,6 +100,7 @@ class FloatingAssistantManager {
     if (!this.active) return;
 
     try {
+      if (!FloatingAssistantModule) return;
       if (visible) {
         await FloatingAssistantModule.showFloating();
       } else {
@@ -107,6 +118,7 @@ class FloatingAssistantManager {
     if (!this.active) return;
 
     try {
+      if (!FloatingAssistantModule) return;
       await FloatingAssistantModule.updateStatus(status);
     } catch (error) {
       console.error('[FloatingAssistant] Failed to update status:', error);
@@ -204,6 +216,10 @@ class FloatingAssistantManager {
 
     try {
       // Check if already granted
+      if (!FloatingAssistantModule) {
+        console.error("[FloatingAssistant] Module not available for permission check");
+        return false;
+      }
       const hasPermission = await FloatingAssistantModule.checkOverlayPermission();
       if (hasPermission) return true;
 

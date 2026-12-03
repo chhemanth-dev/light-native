@@ -27,6 +27,16 @@ type Props = {
 };
 
 export function OrbAnimation({ state, onPress, size = 120 }: Props) {
+  // Validate props
+  if (!state) {
+    console.error('[OrbAnimation] Invalid state prop:', state);
+    return null;
+  }
+  
+  if (!onPress || typeof onPress !== 'function') {
+    console.error('[OrbAnimation] Invalid onPress prop:', onPress);
+    return null;
+  }
   const pulse = useSharedValue(0);
   const ring1 = useSharedValue(0);
   const ring2 = useSharedValue(0);
