@@ -324,9 +324,10 @@ export class LightAIService {
             let answer = enhancedResults.mainAnswer;
             
             // Add key points if available
-            if (enhancedResults.synthesizedInfo.keyPoints.length > 0) {
-              answer += `\n\n💡 Key insights from ${enhancedResults.sources.length} sources:`;
-              enhancedResults.synthesizedInfo.keyPoints.slice(0, 3).forEach((point, i) => {
+            const keyPoints = enhancedResults.synthesizedInfo?.keyPoints ?? [];
+            if (keyPoints.length > 0) {
+              answer += `\n\n💡 Key insights from ${enhancedResults.sources?.length ?? 0} sources:`;
+              keyPoints.slice(0, 3).forEach((point, i) => {
                 answer += `\n${i + 1}. ${point}`;
               });
             }
@@ -341,13 +342,13 @@ export class LightAIService {
               query: userMessage,
               answer: answer,
               source: enhancedResults.sources[0]?.link || 'web',
-              confidence: enhancedResults.synthesizedInfo.confidence,
+              confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             });
             
             return {
               text: answer,
               source: 'web',
-              confidence: enhancedResults.synthesizedInfo.confidence,
+              confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             };
           }
         }
@@ -427,15 +428,15 @@ export class LightAIService {
         console.log('🌐 Web search results:', {
           hasAnswer: !!enhancedResults.mainAnswer,
           answer: enhancedResults.mainAnswer?.substring(0, 100),
-          sources: enhancedResults.sources.length,
-          confidence: enhancedResults.synthesizedInfo.confidence,
+          sources: enhancedResults.sources?.length ?? 0,
+          confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
         });
 
         if (enhancedResults.mainAnswer && enhancedResults.mainAnswer !== 'No results found') {
           let answer = enhancedResults.mainAnswer;
           
           // Add confidence indicator with natural language
-          const confidenceLevel = enhancedResults.synthesizedInfo.confidence;
+          const confidenceLevel = enhancedResults.synthesizedInfo?.confidence ?? 0.5;
           if (confidenceLevel > 0.8) {
             answer = `I found reliable information, sir:\n\n` + answer;
           } else if (confidenceLevel > 0.6) {
