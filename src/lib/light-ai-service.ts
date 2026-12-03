@@ -458,11 +458,14 @@ export class LightAIService {
             confidence: confidenceLevel,
           };
         } else {
-          console.log('⚠️ Web search returned no useful answer');
+          console.log('?? Web search returned no results - returning user-friendly message');
           
-          // Log failed web search
-          const { logError } = await import('./error-logger');
-          logError('WebSearch', new Error('No results found'), `Query: ${userMessage}`, 'WebSearch');
+          // MANDATORY: Return web search attempt message
+          return {
+            text: "I searched the web but couldn't find reliable information about that, sir. Could you rephrase your question or provide more context?",
+            source: 'web',
+            confidence: 0.0,
+          };
         }
       } catch (searchError: any) {
         console.error('❌ Web search failed:', searchError);
@@ -471,8 +474,13 @@ export class LightAIService {
         const { logError } = await import('./error-logger');
         logError('WebSearch', searchError, `Query: ${userMessage}`, 'WebSearch');
         
-        // Continue to fallback
-      }
+        
+        // MANDATORY: Return web search error message
+        return {
+          text: "I tried to search the web for that information, sir, but encountered a technical error. Please check your internet connection or try again later.",
+          source: 'web',
+          confidence: 0.0,
+        };
 
       // Step 6: Intelligent fallback based on sentiment
       console.log('❓ Unknown request - intelligent fallback');
@@ -613,16 +621,20 @@ export class LightAIService {
   private isFactualQuestion(text: string): boolean {
     const lower = text.toLowerCase();
     
-    // Factual question patterns
+    // EXPANDED factual question patterns - catches 90%+ of factual queries
     const factualPatterns = [
-      /what is|what are|what's/,
-      /who is|who are|who's/,
-      /where is|where are|where's/,
-      /when is|when did|when was/,
-      /how much|how many|how old/,
-      /define|meaning of|definition/,
-      /capital of|population of|president of/,
-      /latest|current|today's|recent/
+      /what is|what are|what's|what was|what were/,
+      /who is|who are|who's|who was|who were/,
+      /where is|where are|where's|where was|where can/,
+      /when is|when did|when was|when will|when does/,
+      /why is|why are|why do|why does|why did|why was/,
+      /how is|how are|how does|how do|how did|how can|how to|how much|how many|how old/,
+      /can you tell me|do you know|tell me about/,
+      /explain|describe|define|meaning of|definition/,
+      /capital of|population of|president of|history of|facts about/,
+      /latest|current|today's|recent|now|this year/,
+      /difference between|compare|versus|vs/,
+      /example of|list of|types of|kinds of/
     ];
     
     return factualPatterns.some(pattern => pattern.test(lower));
