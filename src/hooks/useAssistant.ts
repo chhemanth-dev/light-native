@@ -107,18 +107,33 @@ export function useAssistant() {
 
     let resultSub: ReturnType<NativeEventEmitter["addListener"]> | null = null;
     let errorSub:  ReturnType<NativeEventEmitter["addListener"]> | null = null;
+    let listeningStarted = false;
+    let timeoutId: NodeJS.Timeout | null = null;
 
     const cleanup = () => {
       console.log("[useAssistant] Cleaning up listeners");
       resultSub?.remove();
       errorSub?.remove();
+      if (timeoutId) clearTimeout(timeoutId);
       listeningRef.current = false;
     };
+
+    // Add 3-second timeout to detect if listening fails to start
+    timeoutId = setTimeout(() => {
+      if (!listeningStarted) {
+        console.error("[useAssistant] ?? Timeout: Listening failed to start within 3 seconds");
+        cleanup();
+        setAssistantState("idle");
+        setLastResponse("Could not start voice input. Try using the TYPE INSTEAD button below, or check microphone permissions in Settings.");
+        resumeWakeWord();
+      }
+    }, 3000);
 
     resultSub = _speechEmitter.addListener(
       "onSpeechResult",
       async (data: { transcript: string }) => {
         console.log("[useAssistant] onSpeechResult:", data.transcript);
+        listeningStarted = true;
         cleanup();
         if (data.transcript?.trim()) {
           await assistant.handleInput(data.transcript.trim());
@@ -133,6 +148,7 @@ export function useAssistant() {
       "onSpeechError",
       (data: { error: string }) => {
         console.error("[useAssistant] onSpeechError:", data.error);
+        listeningStarted = true;
         cleanup();
         
         // Log error
@@ -151,11 +167,15 @@ export function useAssistant() {
     try {
       console.log("[useAssistant] Calling SpeechModule.startListening");
       await SpeechModule.startListening("en-US");
-      console.log("[useAssistant] SpeechModule.startListening called");
+      console.log("[useAssistant] ? SpeechModule.startListening started successfully");
+      listeningStarted = true;
     } catch (error) {
-      console.error("[useAssistant] SpeechModule.startListening error:", error);
+      console.error("[useAssistant] ? SpeechModule.startListening error:", error);
+      listeningStarted = true;
       cleanup();
       setAssistantState("idle");
+      setLastResponse("Voice input failed. Try using the TYPE INSTEAD button below, or check microphone permissions in Settings.");
+      resumeWakeWord();
     }
   }, []);
 
