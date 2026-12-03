@@ -170,7 +170,7 @@ export function useAssistant() {
     );
 
     // Listen for onSpeechReady event (when native module is actually ready to listen)
-    const readySub = _speechEmitter.addListener(
+    readySub = _speechEmitter.addListener(
       "onSpeechReady",
       () => {
         console.log("[useAssistant] ? onSpeechReady: Native module is ready to listen");
