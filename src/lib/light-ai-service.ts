@@ -481,6 +481,7 @@ export class LightAIService {
           source: 'web',
           confidence: 0.0,
         };
+      }
 
       // Step 6: Intelligent fallback based on sentiment
       console.log('❓ Unknown request - intelligent fallback');
@@ -980,4 +981,5 @@ export const lightAI = new LightAIService();
 
 // Export for convenience
 export { lightBrain, lightTeacher, patternLearner, storageManager };
+
 
