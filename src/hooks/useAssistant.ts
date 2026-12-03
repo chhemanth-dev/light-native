@@ -110,10 +110,13 @@ export function useAssistant() {
     let listeningStarted = false;
     let timeoutId: NodeJS.Timeout | null = null;
 
+    let readySub: ReturnType<NativeEventEmitter["addListener"]> | null = null;
+
     const cleanup = () => {
       console.log("[useAssistant] Cleaning up listeners");
       resultSub?.remove();
       errorSub?.remove();
+      readySub?.remove();
       if (timeoutId) clearTimeout(timeoutId);
       listeningRef.current = false;
     };
@@ -146,29 +149,41 @@ export function useAssistant() {
 
     errorSub = _speechEmitter.addListener(
       "onSpeechError",
-      (data: { error: string }) => {
-        console.error("[useAssistant] onSpeechError:", data.error);
+      (data: { error: number; message?: string }) => {
+        const errorMsg = data.message || `Error code: ${data.error}`;
+        console.error("[useAssistant] onSpeechError:", errorMsg);
         listeningStarted = true;
         cleanup();
         
         // Log error
         import('../../src/lib/error-logger').then(({ logError }) => {
-          logError('VoiceRecognition', new Error(data.error), 'Speech recognition failed', 'VoiceRecognition');
+          logError('VoiceRecognition', new Error(errorMsg), 'Speech recognition failed', 'VoiceRecognition');
         });
         
         setAssistantState("error");
         // Show the error to the user
-        setLastResponse(`Speech recognition failed: ${data.error}. Try using the TYPE INSTEAD button below, or check Error Logs in Settings.`);
+        setLastResponse(`Speech recognition failed: ${errorMsg}. Try using the TYPE INSTEAD button below, or check Error Logs in Settings.`);
         // Auto-return to idle after showing error
         setTimeout(() => setAssistantState("idle"), 3000);
+        resumeWakeWord();
+      }
+    );
+
+    // Listen for onSpeechReady event (when native module is actually ready to listen)
+    const readySub = _speechEmitter.addListener(
+      "onSpeechReady",
+      () => {
+        console.log("[useAssistant] ? onSpeechReady: Native module is ready to listen");
+        listeningStarted = true;
+        if (timeoutId) clearTimeout(timeoutId);
       }
     );
 
     try {
       console.log("[useAssistant] Calling SpeechModule.startListening");
       await SpeechModule.startListening("en-US");
-      console.log("[useAssistant] ? SpeechModule.startListening started successfully");
-      listeningStarted = true;
+      console.log("[useAssistant] ? SpeechModule.startListening call completed (waiting for onSpeechReady event)");
+      // Don't set listeningStarted = true here, wait for onSpeechReady event
     } catch (error) {
       console.error("[useAssistant] ? SpeechModule.startListening error:", error);
       listeningStarted = true;
