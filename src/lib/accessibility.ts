@@ -31,6 +31,24 @@ export async function requestCallPermission(): Promise<boolean> {
 }
 
 /**
+ * Validate accessibility permissions
+ * Checks if the AccessibilityModule is available and initialized
+ */
+export function validateAccessibilityPermissions(): boolean {
+  if (Platform.OS !== 'android') {
+    console.warn('[Accessibility] Not running on Android platform');
+    return false;
+  }
+  
+  if (!AccessibilityModule) {
+    console.warn('[Accessibility] Module not available - may need permissions or initialization failed');
+    return false;
+  }
+  
+  return true;
+}
+
+/**
  * Make a phone call
  */
 export async function makePhoneCall(phoneNumber: string): Promise<string> {
@@ -54,8 +72,9 @@ export async function makePhoneCall(phoneNumber: string): Promise<string> {
  * Open an app by package name
  */
 export async function openApp(packageName: string): Promise<string> {
+  // Add AccessibilityModule null check at start
   if (!AccessibilityModule) {
-    throw new Error("Accessibility module not available");
+    throw new Error("Accessibility module not available. Please ensure app has proper permissions.");
   }
 
   console.log('[Accessibility] Opening app:', packageName);
@@ -64,9 +83,18 @@ export async function openApp(packageName: string): Promise<string> {
     const result = await AccessibilityModule.openApp(packageName);
     console.log('[Accessibility] Open result:', result);
     return result;
-  } catch (error) {
-    console.error('[Accessibility] Open app failed:', error);
-    throw error;
+  } catch (error: any) {
+    // Enhance error logging with detailed information
+    console.error('[Accessibility] Open app failed:', {
+      packageName,
+      message: error?.message,
+      code: error?.code,
+      nativeStackAndroid: error?.nativeStackAndroid,
+      fullError: error
+    });
+    
+    // Re-throw with user-friendly message
+    throw new Error(`Failed to open ${packageName}: ${error?.message || 'Unknown error'}`);
   }
 }
 
