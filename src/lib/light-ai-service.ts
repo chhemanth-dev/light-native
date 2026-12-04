@@ -333,8 +333,8 @@ export class LightAIService {
             }
             
             // Add related questions if available
-            if (enhancedResults.relatedQuestions.length > 0) {
-              answer += `\n\n🔍 Related: ${enhancedResults.relatedQuestions[0]}`;
+            if ((enhancedResults.relatedQuestions?.length ?? 0) > 0) {
+              answer += `\n\n🔍 Related: ${enhancedResults.relatedQuestions?.[0]}`;
             }
             
             // Store this knowledge for future use
