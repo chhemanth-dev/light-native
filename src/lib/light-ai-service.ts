@@ -341,7 +341,7 @@ export class LightAIService {
             await lightBrain.storeKnowledge({
               query: userMessage,
               answer: answer,
-              source: enhancedResults.sources[0]?.link || 'web',
+              source: enhancedResults.sources?.[0]?.link || 'web',
               confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             });
             
@@ -449,7 +449,7 @@ export class LightAIService {
           await lightBrain.storeKnowledge({
             query: userMessage,
             answer: answer,
-            source: enhancedResults.sources[0]?.link || 'web',
+            source: enhancedResults.sources?.[0]?.link || 'web',
             confidence: confidenceLevel,
           });
 
@@ -982,5 +982,6 @@ export const lightAI = new LightAIService();
 
 // Export for convenience
 export { lightBrain, lightTeacher, patternLearner, storageManager };
+
 
 
