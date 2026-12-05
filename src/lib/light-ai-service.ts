@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Light AI Service
  * Complete autonomous AI system - no external APIs needed
  * Combines: Pattern Learning + Brain (web search) + Teacher (user demonstrations) + EXECUTION
@@ -37,11 +37,11 @@ export class LightAIService {
     if (this.initialized) return;
 
     try {
-      console.log('ðŸš€ Initializing Light AI Service (ChatGPT-5 level + Advanced Reasoning)...');
+      console.log('🚀 Initializing Light AI Service (ChatGPT-5 level + Advanced Reasoning)...');
 
       // Initialize conversation engine for deep understanding
       await conversationEngine.initialize();
-      console.log('âœ… Conversation engine ready');
+      console.log('✅ Conversation engine ready');
 
       // Initialize pattern learner
       await patternLearner.initialize();
@@ -59,18 +59,18 @@ export class LightAIService {
       await lightTeacher.initialize();
 
       // Check storage and cleanup if needed
-      console.log('ðŸ“Š Checking storage health...');
+      console.log('📊 Checking storage health...');
       await storageManager.checkAndCleanup();
       
       const stats = await storageManager.getStats();
-      console.log('ðŸ’¾ Storage stats:', stats);
+      console.log('💾 Storage stats:', stats);
 
       this.initialized = true;
-      console.log('âœ… Light AI Service ready! (Maximum Intelligence Mode)');
-      console.log('ðŸ§  Advanced Reasoning: ENABLED');
-      console.log('ðŸŽ¯ Autonomous Actions: ENABLED');
+      console.log('✅ Light AI Service ready! (Maximum Intelligence Mode)');
+      console.log('🧠 Advanced Reasoning: ENABLED');
+      console.log('🎯 Autonomous Actions: ENABLED');
     } catch (error) {
-      console.error('âŒ Failed to initialize Light AI Service:', error);
+      console.error('❌ Failed to initialize Light AI Service:', error);
       throw error;
     }
   }
@@ -81,7 +81,7 @@ export class LightAIService {
    */
   private async loadRichTrainingData(): Promise<void> {
     try {
-      console.log('ðŸ“š Loading rich conversation training data...');
+      console.log('📚 Loading rich conversation training data...');
       
       // In production, load from assets/training/rich-conversation-data.json
       // For now, we'll use require if available or skip gracefully
@@ -155,12 +155,12 @@ export class LightAIService {
           }
         }
         
-        console.log(`âœ… Loaded ${totalExamples} rich training examples`);
+        console.log(`✅ Loaded ${totalExamples} rich training examples`);
       } catch (loadError) {
-        console.warn('âš ï¸ Could not load training file, using pre-loaded intents only');
+        console.warn('⚠️ Could not load training file, using pre-loaded intents only');
       }
     } catch (error) {
-      console.warn('âš ï¸ Error loading rich training data:', error);
+      console.warn('⚠️ Error loading rich training data:', error);
       // Continue anyway - base intents still work
     }
   }
@@ -241,9 +241,9 @@ export class LightAIService {
 
     try {
       await patternLearner.learnFromExamples(commonIntents);
-      console.log('âœ… Pre-loaded', commonIntents.length, 'common mobile intents');
+      console.log('✅ Pre-loaded', commonIntents.length, 'common mobile intents');
     } catch (error) {
-      console.warn('âš ï¸ Could not pre-load intents:', error);
+      console.warn('⚠️ Could not pre-load intents:', error);
       // Continue anyway - not critical
     }
   }
@@ -259,11 +259,11 @@ export class LightAIService {
     }
 
     try {
-      console.log('ðŸ’­ Light AI processing (Maximum Intelligence Mode):', userMessage);
+      console.log('💭 Light AI processing (Maximum Intelligence Mode):', userMessage);
 
       // Step 0: Deep understanding using conversation engine
       const understanding = await conversationEngine.understand(userMessage);
-      console.log('ðŸ§  Understanding:', {
+      console.log('🧠 Understanding:', {
         intent: understanding.intent,
         subIntent: understanding.subIntent,
         sentiment: understanding.sentiment,
@@ -273,9 +273,9 @@ export class LightAIService {
       // Step 0.5: Advanced multi-step reasoning for complex queries
       const problem = this.analyzeComplexity(userMessage);
       if (problem.isComplex) {
-        console.log('ðŸ§  Complex query detected - engaging advanced reasoning...');
+        console.log('🧠 Complex query detected - engaging advanced reasoning...');
         const reasoning = await reasoningEngine.reason(userMessage);
-        console.log('ðŸ§  Reasoning complete:', {
+        console.log('🧠 Reasoning complete:', {
           steps: reasoning.steps.length,
           confidence: reasoning.confidence,
         });
@@ -293,14 +293,14 @@ export class LightAIService {
       // Get contextual information from previous conversations
       const contextInfo = conversationEngine.getContextualInfo();
       if (contextInfo) {
-        console.log('ðŸ“ Context:', contextInfo);
+        console.log('📝 Context:', contextInfo);
       }
 
       // Step 1: Handle based on deep understanding
       
       // If requires follow-up, ask clarifying question
       if (understanding.requiresFollowUp) {
-        console.log('â“ Requires follow-up question');
+        console.log('❓ Requires follow-up question');
         return {
           text: this.generateClarifyingQuestion(understanding),
           source: 'conversation',
@@ -312,11 +312,11 @@ export class LightAIService {
       const needsIntelligence = this.needsIntelligentResponse(userMessage);
       
       if (needsIntelligence) {
-        console.log('ðŸ§  User needs intelligent conversation, not just commands');
+        console.log('🧠 User needs intelligent conversation, not just commands');
         
         // Try web search for factual questions using ENHANCED SEARCH
         if (this.isFactualQuestion(userMessage)) {
-          console.log('ðŸŒ Factual question detected, using enhanced multi-source search...');
+          console.log('🌐 Factual question detected, using enhanced multi-source search...');
           
           try {
             const enhancedResults = await webSearchEngine.enhancedSearch(userMessage);
@@ -326,7 +326,7 @@ export class LightAIService {
             // Add key points if available
             const keyPoints = enhancedResults.synthesizedInfo?.keyPoints ?? [];
             if (keyPoints.length > 0) {
-              answer += `\n\nðŸ’¡ Key insights from ${enhancedResults.sources?.length ?? 0} sources:`;
+              answer += `\n\n💡 Key insights from ${enhancedResults.sources?.length ?? 0} sources:`;
               for (let i = 0; i < Math.min(3, keyPoints.length); i++) {
                 const point = keyPoints[i];
                 answer += `\n${i + 1}. ${point}`;
@@ -334,7 +334,7 @@ export class LightAIService {
             
             // Add related questions if available
             if ((enhancedResults.relatedQuestions?.length ?? 0) > 0) {
-              answer += `\n\nðŸ” Related: ${enhancedResults.relatedQuestions?.[0]}`;
+              answer += `\n\n🔍 Related: ${enhancedResults.relatedQuestions?.[0]}`;
             }
             
             // Store this knowledge for future use
@@ -357,12 +357,11 @@ export class LightAIService {
             console.error('[LightAI] Error stack:', searchError?.stack || 'No stack');
             console.error('[LightAI] ============================================');
             // Fall through to other response methods
-            // Fall through to other response methods
           }
         
         // For opinions, advice, explanations - use Light's personality
         if (this.needsPersonalityResponse(userMessage)) {
-          console.log('ðŸ’¡ Generating personality-driven response');
+          console.log('💡 Generating personality-driven response');
           return {
             text: this.generatePersonalityResponse(userMessage, understanding),
             source: 'learned',
@@ -373,7 +372,7 @@ export class LightAIService {
         // Check recalled knowledge
         const recalled = await lightBrain.recall(userMessage);
         if (recalled.length > 0) {
-          console.log('ðŸ“š Found relevant knowledge from memory');
+          console.log('📚 Found relevant knowledge from memory');
           return {
             text: recalled[0].answer,
             source: 'learned',
@@ -386,12 +385,12 @@ export class LightAIService {
       const recognized = await patternLearner.recognizeIntent(userMessage);
 
       if (recognized && recognized.confidence > 0.6) {
-        console.log(`âœ… Recognized intent: ${recognized.intent} (${(recognized.confidence * 100).toFixed(0)}% confidence)`);
+        console.log(`✅ Recognized intent: ${recognized.intent} (${(recognized.confidence * 100).toFixed(0)}% confidence)`);
 
         // If it is an action intent (like making a call), do not say "I do not know"
         // Just return the action to be executed
         if (recognized.suggestedAction) {
-          console.log(`ðŸŽ¯ Action intent detected: ${recognized.suggestedAction}`);
+          console.log(`🎯 Action intent detected: ${recognized.suggestedAction}`);
           return {
             text: recognized.suggestedResponse || this.generateResponse(recognized.intent, userMessage),
             intent: recognized.intent,
@@ -413,26 +412,26 @@ export class LightAIService {
         }
         
         // For lower confidence or no response, continue to web search
-        console.log(`âš ï¸ Confidence ${(recognized.confidence * 100).toFixed(0)}% not high enough, trying web search...`);
+        console.log(`⚠️ Confidence ${(recognized.confidence * 100).toFixed(0)}% not high enough, trying web search...`);
       }
 
       // Step 4: Check if user has taught us how to handle this
       const userTaughtResponse = await lightTeacher.findMatchingDemonstration(userMessage);
       if (userTaughtResponse) {
-        console.log('âœ… Found user-taught response');
+        console.log('✅ Found user-taught response');
         return {
           text: userTaughtResponse.explanation,
-          action: userTaughtResponse.steps.join(' â†’ '),
+          action: userTaughtResponse.steps.join(' → '),
           source: 'user_taught',
         };
       }
 
       // Step 5: ALWAYS try enhanced web search for questions
-      console.log('ðŸŒ Using enhanced multi-source web search as final attempt...');
+      console.log('🌐 Using enhanced multi-source web search as final attempt...');
       
       try {
         const enhancedResults = await webSearchEngine.enhancedSearch(userMessage);
-        console.log('ðŸŒ Web search results:', {
+        console.log('🌐 Web search results:', {
           hasAnswer: !!enhancedResults.mainAnswer,
           answer: enhancedResults.mainAnswer?.substring(0, 100),
           sources: enhancedResults.sources?.length ?? 0,
@@ -476,7 +475,7 @@ export class LightAIService {
           };
         }
       } catch (searchError: any) {
-        console.error('âŒ Web search failed:', searchError);
+        console.error('❌ Web search failed:', searchError);
         
         // Log web search failure
         const { logError } = await import('./error-logger');
@@ -492,7 +491,7 @@ export class LightAIService {
       }
 
       // Step 6: Intelligent fallback based on sentiment
-      console.log('â“ Unknown request - intelligent fallback');
+      console.log('❓ Unknown request - intelligent fallback');
       return {
         text: this.generateIntelligentFallback(understanding),
         requiresTeaching: true,
@@ -500,7 +499,7 @@ export class LightAIService {
       };
 
     } catch (error: any) {
-      console.error('âŒ Error processing message:', error);
+      console.error('❌ Error processing message:', error);
       
       // Log error
       const { logError } = await import('./error-logger');
@@ -762,21 +761,21 @@ export class LightAIService {
    * THIS IS WHERE LIGHT ACTUALLY DOES THINGS!
    */
   async executeAction(intent: string, userMessage: string): Promise<boolean> {
-    console.log(`ðŸŽ¬ Executing action for intent: ${intent}`);
+    console.log(`🎬 Executing action for intent: ${intent}`);
 
     try {
       // Use the action executor to actually perform the task
       const result = await actionExecutor.execute(intent, userMessage);
       
       if (result.success) {
-        console.log('âœ… Action executed successfully:', result.message);
+        console.log('✅ Action executed successfully:', result.message);
         return true;
       } else {
-        console.log('âŒ Action failed:', result.message, result.error);
+        console.log('❌ Action failed:', result.message, result.error);
         return false;
       }
     } catch (error) {
-      console.error('âŒ Error executing action:', error);
+      console.error('❌ Error executing action:', error);
       return false;
     }
   }
@@ -786,16 +785,16 @@ export class LightAIService {
    */
   async loadTrainingData(trainingDataPath: string): Promise<void> {
     try {
-      console.log('ðŸ“š Loading training data from:', trainingDataPath);
+      console.log('📚 Loading training data from:', trainingDataPath);
       
       // In React Native, you would import the JSON file
       // For now, this is a placeholder
       // const trainingData = require(trainingDataPath);
       // await patternLearner.learnFromExamples(trainingData);
       
-      console.log('âœ… Training data loaded');
+      console.log('✅ Training data loaded');
     } catch (error) {
-      console.error('âŒ Failed to load training data:', error);
+      console.error('❌ Failed to load training data:', error);
     }
   }
 
@@ -945,9 +944,9 @@ export class LightAIService {
    * Clear all learned data (reset AI)
    */
   async reset(): Promise<void> {
-    console.log('ðŸ—‘ï¸ Resetting Light AI...');
+    console.log('🗑️ Resetting Light AI...');
     await storageManager.clearAll();
-    console.log('âœ… Light AI reset complete');
+    console.log('✅ Light AI reset complete');
   }
 
   /**
