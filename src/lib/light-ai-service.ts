@@ -318,8 +318,8 @@ export class LightAIService {
         if (this.isFactualQuestion(userMessage)) {
           console.log('ðŸŒ Factual question detected, using enhanced multi-source search...');
           
-          const enhancedResults = await webSearchEngine.enhancedSearch(userMessage);
-          
+          try {
+            const enhancedResults = await webSearchEngine.enhancedSearch(userMessage);
           if (enhancedResults.mainAnswer && enhancedResults.mainAnswer !== 'No results found') {
             let answer = enhancedResults.mainAnswer;
             
