@@ -327,10 +327,10 @@ export class LightAIService {
             const keyPoints = enhancedResults.synthesizedInfo?.keyPoints ?? [];
             if (keyPoints.length > 0) {
               answer += `\n\n💡 Key insights from ${enhancedResults.sources?.length ?? 0} sources:`;
-              keyPoints.slice(0, 3).forEach((point, i) => {
+              for (let i = 0; i < Math.min(3, keyPoints.length); i++) {
+                const point = keyPoints[i];
                 answer += `\n${i + 1}. ${point}`;
-              });
-            }
+              }
             
             // Add related questions if available
             if ((enhancedResults.relatedQuestions?.length ?? 0) > 0) {
