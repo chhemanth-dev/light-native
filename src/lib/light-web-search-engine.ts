@@ -240,6 +240,7 @@ export class LightWebSearchEngine {
   private combineAndRankResults(
     duckResults: SearchResult[],
     wikiResults: SearchResult[]
+  ): SearchResult[] {
     const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
 
     // Remove duplicates based on URL
