@@ -241,7 +241,6 @@ export class LightWebSearchEngine {
     duckResults: SearchResult[],
     wikiResults: SearchResult[]
     const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
-    const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
 
     // Remove duplicates based on URL
     const unique = combined.filter(
