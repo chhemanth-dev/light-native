@@ -332,6 +332,7 @@ export class LightAIService {
                 answer += `\n${i + 1}. ${point}`;
               }
             
+            }
             // Add related questions if available
             if ((enhancedResults.relatedQuestions?.length ?? 0) > 0) {
               answer += `\n\n🔍 Related: ${enhancedResults.relatedQuestions?.[0]}`;
@@ -350,14 +351,16 @@ export class LightAIService {
               source: 'web',
               confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             };
-          } catch (searchError) {
+          }
+        } catch (searchError) {
             console.error('[LightAI] ============================================');
             console.error('[LightAI] WEB SEARCH FAILED - ERROR DETAILS:');
             console.error('[LightAI] Error message:', searchError?.message || String(searchError));
             console.error('[LightAI] Error stack:', searchError?.stack || 'No stack');
             console.error('[LightAI] ============================================');
             // Fall through to other response methods
-          }
+                    }
+        }
         
         // For opinions, advice, explanations - use Light's personality
         if (this.needsPersonalityResponse(userMessage)) {
