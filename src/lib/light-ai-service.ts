@@ -350,7 +350,6 @@ export class LightAIService {
               source: 'web',
               confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             };
-          }
           } catch (searchError) {
             console.error('[LightAI] ============================================');
             console.error('[LightAI] WEB SEARCH FAILED - ERROR DETAILS:');
