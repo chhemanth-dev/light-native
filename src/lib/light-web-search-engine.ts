@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Light Web Search Engine
  * Enhanced internet information retrieval
  * Features: Multi-source, smart synthesis, verification, deep search
@@ -74,7 +74,7 @@ export class LightWebSearchEngine {
       return {
         query,
         mainAnswer,
-        sources: allResults.slice(0, 5), // Top 5 sources
+        sources: (allResults ?? []).slice(0, 5), // Top 5 sources
         relatedQuestions,
         synthesizedInfo: synthesized,
         followUpSuggestions,
@@ -92,30 +92,30 @@ export class LightWebSearchEngine {
    * Search DuckDuckGo (free, no API key)
    */
   private async searchDuckDuckGo(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] 🦆 Starting DuckDuckGo search for:', query);
+    console.log('[WebSearch] ðŸ¦† Starting DuckDuckGo search for:', query);
     
     try {
       const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-      console.log('[WebSearch] 🦆 Fetching URL:', url);
+      console.log('[WebSearch] ðŸ¦† Fetching URL:', url);
       
       // Use DuckDuckGo Instant Answer API
       const response = await fetch(url);
-      console.log('[WebSearch] 🦆 Response status:', response.status, response.statusText);
+      console.log('[WebSearch] ðŸ¦† Response status:', response.status, response.statusText);
 
       if (!response.ok) {
         throw new Error(`DuckDuckGo API error: ${response.status}`);
       }
 
       const data = await response.json();
-      console.log('[WebSearch] 🦆 Raw response keys:', Object.keys(data));
-      console.log('[WebSearch] 🦆 Abstract:', data.Abstract?.substring(0, 100));
-      console.log('[WebSearch] 🦆 RelatedTopics length:', data.RelatedTopics?.length || 0);
+      console.log('[WebSearch] ðŸ¦† Raw response keys:', Object.keys(data));
+      console.log('[WebSearch] ðŸ¦† Abstract:', data.Abstract?.substring(0, 100));
+      console.log('[WebSearch] ðŸ¦† RelatedTopics length:', data.RelatedTopics?.length || 0);
       
       const results: SearchResult[] = [];
 
       // Extract abstract (main answer)
       if (data.Abstract) {
-        console.log('[WebSearch] 🦆 Found Abstract result');
+        console.log('[WebSearch] ðŸ¦† Found Abstract result');
         results.push({
           title: data.Heading || query,
           snippet: data.Abstract,
@@ -128,7 +128,7 @@ export class LightWebSearchEngine {
 
       // Extract related topics
       if (data.RelatedTopics && Array.isArray(data.RelatedTopics)) {
-        console.log('[WebSearch] 🦆 Processing', data.RelatedTopics.length, 'related topics');
+        console.log('[WebSearch] ðŸ¦† Processing', data.RelatedTopics.length, 'related topics');
         for (const topic of data.RelatedTopics.slice(0, 5)) {
           if (topic.Text && topic.FirstURL) {
             results.push({
@@ -160,8 +160,8 @@ export class LightWebSearchEngine {
       }
 
       // Extract infobox
-      if (data.Infobox && data.Infobox.content) {
-        console.log('[WebSearch] 🦆 Found Infobox with', data.Infobox.content.length, 'items');
+      if (data.Infobox && data.Infobox.content && Array.isArray(data.Infobox.content)) {
+        console.log('[WebSearch] ðŸ¦† Found Infobox with', data.Infobox.content.length, 'items');
         const infoText = data.Infobox.content
           .map((item: any) => `${item.label}: ${item.value}`)
           .join('. ');
@@ -178,15 +178,15 @@ export class LightWebSearchEngine {
         }
       }
 
-      console.log('[WebSearch] 🦆 DuckDuckGo returned', results.length, 'total results');
+      console.log('[WebSearch] ðŸ¦† DuckDuckGo returned', results.length, 'total results');
       if (results.length > 0) {
-        console.log('[WebSearch] 🦆 First result:', results[0].snippet.substring(0, 100));
+        console.log('[WebSearch] ðŸ¦† First result:', results[0].snippet.substring(0, 100));
       }
       
       return results;
     } catch (error) {
-      console.error('[WebSearch] 🦆 DuckDuckGo search error:', error);
-      console.error('[WebSearch] 🦆 Error details:', JSON.stringify(error));
+      console.error('[WebSearch] ðŸ¦† DuckDuckGo search error:', error);
+      console.error('[WebSearch] ðŸ¦† Error details:', JSON.stringify(error));
       return [];
     }
   }
@@ -209,7 +209,7 @@ export class LightWebSearchEngine {
       const results: SearchResult[] = [];
 
       // data format: [query, [titles], [descriptions], [urls]]
-      if (Array.isArray(data) && data.length === 4) {
+      if (Array.isArray(data) && data.length === 4 && Array.isArray(data[1]) && Array.isArray(data[2]) && Array.isArray(data[3])) {
         const titles = data[1];
         const descriptions = data[2];
         const urls = data[3];
@@ -240,13 +240,13 @@ export class LightWebSearchEngine {
   private combineAndRankResults(
     duckResults: SearchResult[],
     wikiResults: SearchResult[]
-  ): SearchResult[] {
-    const combined = [...duckResults, ...wikiResults];
+    const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
+    const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
 
     // Remove duplicates based on URL
     const unique = combined.filter(
       (result, index, self) =>
-        index === self.findIndex((r) => r.link === result.link && result.link !== '')
+        index === self.findIndex((r) => (r.link || '') === (result.link || '') && (result.link || '') !== '')
     );
 
     // Calculate final relevance score
@@ -259,7 +259,7 @@ export class LightWebSearchEngine {
       }
 
       // Boost Wikipedia
-      if (result.domain.includes('wikipedia')) {
+      if (result.domain && result.domain.includes('wikipedia')) {
         score += 0.15;
       }
 
@@ -274,7 +274,7 @@ export class LightWebSearchEngine {
     // Sort by relevance score
     unique.sort((a, b) => b.relevanceScore - a.relevanceScore);
 
-    return unique.slice(0, this.MAX_RESULTS);
+    return (unique ?? []).slice(0, this.MAX_RESULTS);
   }
 
   /**
@@ -284,7 +284,7 @@ export class LightWebSearchEngine {
     results: SearchResult[],
     query: string
   ): { keyPoints: string[]; summary: string; confidence: number } {
-    if (results.length === 0) {
+    if (!results || !Array.isArray(results) || results.length === 0) {
       return {
         keyPoints: [],
         summary: 'No information found.',
@@ -296,9 +296,9 @@ export class LightWebSearchEngine {
     const keyPoints: string[] = [];
     const sentences: string[] = [];
 
-    for (const result of results.slice(0, 3)) {
+    for (const result of (results ?? []).slice(0, 3)) {
       // Split snippet into sentences
-      const resultSentences = result.snippet
+      const resultSentences = (result.snippet || '')
         .split(/[.!?]/)
         .map((s) => s.trim())
         .filter((s) => s.length > 20);
@@ -327,7 +327,7 @@ export class LightWebSearchEngine {
     );
 
     return {
-      keyPoints: keyPoints.slice(0, 5), // Top 5 key points
+      keyPoints: (keyPoints ?? []).slice(0, 5), // Top 5 key points
       summary,
       confidence,
     };
@@ -341,17 +341,17 @@ export class LightWebSearchEngine {
     results: SearchResult[],
     synthesized: { summary: string; confidence: number }
   ): string {
-    console.log('[WebSearch] 📝 Creating main answer from', results.length, 'results');
+    console.log('[WebSearch] ðŸ“ Creating main answer from', results.length, 'results');
     
     if (results.length === 0) {
-      console.log('[WebSearch] ⚠️ No results to create answer from');
+      console.log('[WebSearch] âš ï¸ No results to create answer from');
       return "I searched online but couldn't find specific information about that, sir. Could you rephrase your question or be more specific?";
     }
 
     const topResult = results[0];
     const lower = query.toLowerCase();
 
-    console.log('[WebSearch] 📝 Top result:', {
+    console.log('[WebSearch] ðŸ“ Top result:', {
       source: topResult.source,
       snippet: topResult.snippet.substring(0, 100),
       relevance: topResult.relevanceScore,
@@ -363,24 +363,24 @@ export class LightWebSearchEngine {
 
       // Add source attribution
       if (topResult.source === 'Wikipedia') {
-        answer += `\n\n📚 Source: Wikipedia`;
+        answer += `\n\nðŸ“š Source: Wikipedia`;
       } else if (topResult.link) {
-        answer += `\n\n🔗 Source: ${topResult.domain}`;
+        answer += `\n\nðŸ”— Source: ${topResult.domain}`;
       }
 
-      console.log('[WebSearch] ✅ Created definition answer:', answer.substring(0, 100));
+      console.log('[WebSearch] âœ… Created definition answer:', answer.substring(0, 100));
       return answer;
     }
 
     // For other questions, use synthesized summary
-    console.log('[WebSearch] ✅ Using synthesized summary');
+    console.log('[WebSearch] âœ… Using synthesized summary');
     
     // Conversational format for other questions
     let answer = `Based on what I found from ${results.length} source${results.length > 1 ? 's' : ''}:\n\n`;
     answer += synthesized.summary;
 
     // Add key points if available
-    if (synthesized.keyPoints && synthesized.keyPoints.length > 0) {
+    if (synthesized.keyPoints && Array.isArray(synthesized.keyPoints) && synthesized.keyPoints.length > 0) {
       answer += `\n\nKey points:\n`;
       synthesized.keyPoints.slice(0, 3).forEach((point, i) => {
         answer += `${i + 1}. ${point}\n`;
@@ -388,7 +388,7 @@ export class LightWebSearchEngine {
     }
 
     // Add source
-    answer += `\n📚 Primary source: ${topResult.source}`;
+    answer += `\nðŸ“š Primary source: ${topResult.source}`;
 
     return answer;
   }
@@ -413,15 +413,15 @@ export class LightWebSearchEngine {
     }
 
     // Extract related topics from results
-    for (const result of results.slice(0, 3)) {
+    for (const result of (results ?? []).slice(0, 3)) {
       // Look for "also", "related", "similar" patterns in snippets
-      const relatedMatch = result.snippet.match(/(?:also|related to|similar to) ([^.,]+)/i);
+      const relatedMatch = (result.snippet || '').match(/(?:also|related to|similar to) ([^.,]+)/i);
       if (relatedMatch) {
         questions.push(`Tell me about ${relatedMatch[1]}`);
       }
     }
 
-    return questions.slice(0, 3); // Top 3 related questions
+    return (questions ?? []).slice(0, 3); // Top 3 related questions
   }
 
   /**
@@ -430,19 +430,19 @@ export class LightWebSearchEngine {
   private generateFollowUpSuggestions(query: string, results: SearchResult[]): string[] {
     const suggestions: string[] = [];
 
-    if (results.length > 1) {
+    if (results && Array.isArray(results) && results.length > 1) {
       suggestions.push('Show me more details');
       suggestions.push('Compare different sources');
     }
 
-    if (results.some((r) => r.link)) {
+    if (results && Array.isArray(results) && results.some((r) => r.link)) {
       suggestions.push('Open full article');
     }
 
     suggestions.push('Search for something else');
     suggestions.push('Explain this in simpler terms');
 
-    return suggestions.slice(0, 4);
+    return (suggestions ?? []).slice(0, 4);
   }
 
   /**
@@ -462,16 +462,16 @@ export class LightWebSearchEngine {
    * Create fallback response when enhanced search fails
    */
   private createFallbackResponse(query: string, results: SearchResult[]): EnhancedSearchResponse {
-    if (results.length > 0) {
+    if (results && Array.isArray(results) && results.length > 0) {
       const mainResult = results[0];
       return {
         query,
-        mainAnswer: mainResult.snippet,
+        mainAnswer: mainResult.snippet || 'No information available',
         sources: results,
         relatedQuestions: [],
         synthesizedInfo: {
-          keyPoints: [mainResult.snippet],
-          summary: mainResult.snippet,
+          keyPoints: [mainResult.snippet || ''],
+          summary: mainResult.snippet || 'No information available',
           confidence: 0.6,
         },
         followUpSuggestions: ['Search again', 'Try different keywords'],
@@ -499,7 +499,7 @@ export class LightWebSearchEngine {
     try {
       const results = await this.searchDuckDuckGo(query);
       
-      if (results.length > 0) {
+      if (results && Array.isArray(results) && results.length > 0) {
         return {
           answer: results[0].snippet,
           source: results[0].source,
@@ -522,3 +522,10 @@ export class LightWebSearchEngine {
 
 // Singleton
 export const webSearchEngine = new LightWebSearchEngine();
+
+
+
+
+
+
+
