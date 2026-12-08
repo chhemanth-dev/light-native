@@ -102,35 +102,57 @@ export class LightWebSearchEngine {
       const response = await fetch(url);
       console.log('[WebSearch] ðŸ¦† Response status:', response.status, response.statusText);
 
+      // HTTP error handling with logging
       if (!response.ok) {
-        throw new Error(`DuckDuckGo API error: ${response.status}`);
+        console.error('[WebSearch] ==========================================');
+        console.error('[WebSearch] DUCKDUCKGO API HTTP ERROR:');
+        console.error('[WebSearch] Query:', query);
+        console.error('[WebSearch] HTTP Status:', response.status);
+        console.error('[WebSearch] HTTP Status Text:', response.statusText);
+        console.error('[WebSearch] ==========================================');
+        return []; // Return empty array, don't throw
       }
 
-      const data = await response.json();
-      console.log('[WebSearch] ðŸ¦† Raw response keys:', Object.keys(data));
-      console.log('[WebSearch] ðŸ¦† Abstract:', data.Abstract?.substring(0, 100));
-      console.log('[WebSearch] ðŸ¦† RelatedTopics length:', data.RelatedTopics?.length || 0);
+      // JSON parsing with validation
+      let data: any;
+      try {
+        data = await response.json();
+      } catch (parseError: any) {
+        console.error('[WebSearch] ==========================================');
+        console.error('[WebSearch] JSON PARSE ERROR:');
+        console.error('[WebSearch] Query:', query);
+        console.error('[WebSearch] Error:', parseError?.message ?? String(parseError));
+        console.error('[WebSearch] ==========================================');
+        return []; // Return empty array on parse failure
+      }
+
+      // Response structure logging
+      console.log('[WebSearch] âœ… DuckDuckGo response received:');
+      console.log('[WebSearch]    - Abstract present:', !!data?.Abstract);
+      console.log('[WebSearch]    - RelatedTopics present:', !!data?.RelatedTopics);
+      console.log('[WebSearch]    - RelatedTopics count:', data?.RelatedTopics?.length ?? 0);
+      console.log('[WebSearch]    - Infobox present:', !!data?.Infobox);
       
       const results: SearchResult[] = [];
 
       // Extract abstract (main answer)
-      if (data.Abstract) {
+      if (data?.Abstract) {
         console.log('[WebSearch] ðŸ¦† Found Abstract result');
         results.push({
-          title: data.Heading || query,
+          title: data?.Heading ?? query,
           snippet: data.Abstract,
-          link: data.AbstractURL || '',
+          link: data?.AbstractURL ?? '',
           source: 'DuckDuckGo',
           relevanceScore: 1.0,
-          domain: this.extractDomain(data.AbstractURL || ''),
+          domain: this.extractDomain(data?.AbstractURL ?? ''),
         });
       }
 
-      // Extract related topics
-      if (data.RelatedTopics && Array.isArray(data.RelatedTopics)) {
+      // Extract related topics - DEFENSIVE ARRAY OPERATIONS
+      if (data?.RelatedTopics && Array.isArray(data.RelatedTopics)) {
         console.log('[WebSearch] ðŸ¦† Processing', data.RelatedTopics.length, 'related topics');
-        for (const topic of data.RelatedTopics.slice(0, 5)) {
-          if (topic.Text && topic.FirstURL) {
+        for (const topic of (data.RelatedTopics ?? []).slice(0, 5)) {
+          if (topic?.Text && topic?.FirstURL) {
             results.push({
               title: topic.Text.substring(0, 100),
               snippet: topic.Text,
@@ -141,10 +163,10 @@ export class LightWebSearchEngine {
             });
           }
           
-          // Handle nested topics
-          if (topic.Topics && Array.isArray(topic.Topics)) {
-            for (const subTopic of topic.Topics.slice(0, 2)) {
-              if (subTopic.Text && subTopic.FirstURL) {
+          // Handle nested topics - DEFENSIVE ARRAY OPERATIONS
+          if (topic?.Topics && Array.isArray(topic.Topics)) {
+            for (const subTopic of (topic.Topics ?? []).slice(0, 2)) {
+              if (subTopic?.Text && subTopic?.FirstURL) {
                 results.push({
                   title: subTopic.Text.substring(0, 100),
                   snippet: subTopic.Text,
@@ -159,35 +181,43 @@ export class LightWebSearchEngine {
         }
       }
 
-      // Extract infobox
-      if (data.Infobox && data.Infobox.content && Array.isArray(data.Infobox.content)) {
+      // Extract infobox - SAFE ACCESS WITH ARRAY VALIDATION
+      if (data?.Infobox?.content && Array.isArray(data.Infobox.content)) {
         console.log('[WebSearch] ðŸ¦† Found Infobox with', data.Infobox.content.length, 'items');
-        const infoText = data.Infobox.content
-          .map((item: any) => `${item.label}: ${item.value}`)
+        const infoText = (data.Infobox.content ?? [])
+          .map((item: any) => `${item?.label ?? 'Unknown'}: ${item?.value ?? 'N/A'}`)
           .join('. ');
         
         if (infoText) {
           results.push({
-            title: `${data.Heading} - Quick Facts`,
+            title: `${data?.Heading ?? query} - Quick Facts`,
             snippet: infoText,
-            link: data.AbstractURL || '',
+            link: data?.AbstractURL ?? '',
             source: 'DuckDuckGo Infobox',
             relevanceScore: 0.9,
-            domain: this.extractDomain(data.AbstractURL || ''),
+            domain: this.extractDomain(data?.AbstractURL ?? ''),
           });
         }
       }
 
-      console.log('[WebSearch] ðŸ¦† DuckDuckGo returned', results.length, 'total results');
+      // Results summary logging
+      console.log('[WebSearch] âœ… DuckDuckGo extraction complete:');
+      console.log('[WebSearch]    - Total results:', results.length);
       if (results.length > 0) {
-        console.log('[WebSearch] ðŸ¦† First result:', results[0].snippet.substring(0, 100));
+        console.log('[WebSearch]    - First result source:', results[0].source);
+        console.log('[WebSearch]    - First result snippet:', results[0].snippet.substring(0, 100));
       }
       
       return results;
-    } catch (error) {
-      console.error('[WebSearch] ðŸ¦† DuckDuckGo search error:', error);
-      console.error('[WebSearch] ðŸ¦† Error details:', JSON.stringify(error));
-      return [];
+      
+    } catch (error: any) {
+      console.error('[WebSearch] ==========================================');
+      console.error('[WebSearch] DUCKDUCKGO SEARCH ERROR:');
+      console.error('[WebSearch] Query:', query);
+      console.error('[WebSearch] Error message:', error?.message ?? String(error));
+      console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
+      console.error('[WebSearch] ==========================================');
+      return []; // Always return valid array, never throw
     }
   }
 

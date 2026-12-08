@@ -352,11 +352,13 @@ export class LightAIService {
               confidence: enhancedResults.synthesizedInfo?.confidence ?? 0.5,
             };
           }
-        } catch (searchError) {
+        } catch (searchError: any) {
             console.error('[LightAI] ============================================');
             console.error('[LightAI] WEB SEARCH FAILED - ERROR DETAILS:');
-            console.error('[LightAI] Error message:', searchError?.message || String(searchError));
-            console.error('[LightAI] Error stack:', searchError?.stack || 'No stack');
+            console.error('[LightAI] Query:', userMessage);
+            console.error('[LightAI] Error message:', searchError?.message ?? String(searchError));
+            console.error('[LightAI] Error stack:', searchError?.stack ?? 'No stack trace available');
+            console.error('[LightAI] Timestamp:', new Date().toISOString());
             console.error('[LightAI] ============================================');
             // Fall through to other response methods
                     }
