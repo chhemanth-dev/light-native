@@ -225,42 +225,82 @@ export class LightWebSearchEngine {
    * Search Wikipedia
    */
   private async searchWikipedia(query: string): Promise<SearchResult[]> {
+    console.log('[WebSearch] 📚 Starting Wikipedia search for:', query);
+    
     try {
       // Wikipedia API - opensearch
-      const response = await fetch(
-        `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&search=${encodeURIComponent(query)}&limit=5`
-      );
+      const url = `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&search=${encodeURIComponent(query)}&limit=5`;
+      const response = await fetch(url);
 
+      // Task 5.1: HTTP error logging with visual separators
       if (!response.ok) {
-        throw new Error(`Wikipedia API error: ${response.status}`);
+        console.error('[WebSearch] ==========================================');
+        console.error('[WebSearch] WIKIPEDIA API HTTP ERROR:');
+        console.error('[WebSearch] Query:', query);
+        console.error('[WebSearch] HTTP Status:', response.status);
+        console.error('[WebSearch] HTTP Status Text:', response.statusText);
+        console.error('[WebSearch] ==========================================');
+        return []; // Return empty array on HTTP errors
       }
 
-      const data = await response.json();
+      // Task 5.2: Wrap JSON parsing in try-catch with error logging
+      let data: any;
+      try {
+        data = await response.json();
+      } catch (parseError: any) {
+        console.error('[WebSearch] ==========================================');
+        console.error('[WebSearch] WIKIPEDIA JSON PARSE ERROR:');
+        console.error('[WebSearch] Query:', query);
+        console.error('[WebSearch] Error:', parseError?.message ?? String(parseError));
+        console.error('[WebSearch] ==========================================');
+        return []; // Return empty array on parse failure
+      }
+
       const results: SearchResult[] = [];
 
-      // data format: [query, [titles], [descriptions], [urls]]
-      if (Array.isArray(data) && data.length === 4 && Array.isArray(data[1]) && Array.isArray(data[2]) && Array.isArray(data[3])) {
-        const titles = data[1];
-        const descriptions = data[2];
-        const urls = data[3];
+      // Task 5.3: Validate data is array with length 4, validate data[1], data[2], data[3] are arrays
+      if (Array.isArray(data) && data.length === 4 && 
+          Array.isArray(data[1]) && Array.isArray(data[2]) && Array.isArray(data[3])) {
+        
+        const titles = data[1] ?? [];
+        const descriptions = data[2] ?? [];
+        const urls = data[3] ?? [];
 
-        for (let i = 0; i < titles.length; i++) {
+        // Task 5.4: Log titles count, descriptions count, URLs count
+        console.log('[WebSearch] ✅ Wikipedia response received:');
+        console.log('[WebSearch]    - Titles count:', titles.length);
+        console.log('[WebSearch]    - Descriptions count:', descriptions.length);
+        console.log('[WebSearch]    - URLs count:', urls.length);
+
+        // Task 5.5: Use Math.min for array bounds, add safe property access for array elements
+        const minLength = Math.min(titles.length, descriptions.length, urls.length);
+        for (let i = 0; i < minLength; i++) {
           results.push({
-            title: titles[i],
-            snippet: descriptions[i] || '',
-            link: urls[i],
+            title: titles[i] ?? 'Untitled',
+            snippet: descriptions[i] ?? '',
+            link: urls[i] ?? '',
             source: 'Wikipedia',
             relevanceScore: 0.95, // Wikipedia is highly trusted
             domain: 'wikipedia.org',
           });
         }
+      } else {
+        console.warn('[WebSearch] ⚠️ Wikipedia response format unexpected');
+        console.warn('[WebSearch]    - Is array:', Array.isArray(data));
+        console.warn('[WebSearch]    - Length:', data?.length ?? 0);
       }
 
-      console.log('[WebSearch] Wikipedia returned', results.length, 'results');
+      console.log('[WebSearch] ✅ Wikipedia extraction complete:', results.length, 'results');
       return results;
-    } catch (error) {
-      console.error('[WebSearch] Wikipedia search error:', error);
-      return [];
+      
+    } catch (error: any) {
+      console.error('[WebSearch] ==========================================');
+      console.error('[WebSearch] WIKIPEDIA SEARCH ERROR:');
+      console.error('[WebSearch] Query:', query);
+      console.error('[WebSearch] Error message:', error?.message ?? String(error));
+      console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
+      console.error('[WebSearch] ==========================================');
+      return []; // Always return valid array, never throw
     }
   }
 
