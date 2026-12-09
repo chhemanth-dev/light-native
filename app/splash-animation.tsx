@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Enhanced Light Core Animation - Spectacular startup
  * Features: Particle system, energy pulses, layered glows, light rays
  */
@@ -177,7 +177,7 @@ export default function SplashAnimation({ onComplete }: SplashAnimationProps) {
               key={i}
               style={[
                 styles.ray,
-                { transform: [{ rotate: `deg` }] },
+                { transform: [{ rotate: `${i * 60}deg` }] },
               ]}
             />
           ))}
