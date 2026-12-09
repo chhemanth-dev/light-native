@@ -324,17 +324,17 @@ export class LightWebSearchEngine {
       let score = result.relevanceScore;
 
       // Boost trusted domains
-      if (this.TRUSTED_DOMAINS.some((domain) => result.domain.includes(domain))) {
+      if (this.TRUSTED_DOMAINS.some((domain) => result.domain?.includes(domain) ?? false)) {
         score += 0.2;
       }
 
       // Boost Wikipedia
-      if (result.domain && result.domain.includes('wikipedia')) {
+      if (result.domain?.includes('wikipedia') ?? false) {
         score += 0.15;
       }
 
       // Boost results with longer snippets (more informative)
-      if (result.snippet.length > 200) {
+      if ((result.snippet?.length ?? 0) > 200) {
         score += 0.1;
       }
 
