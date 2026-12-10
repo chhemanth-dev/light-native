@@ -1,9 +1,6 @@
-/**
+﻿/**
  * The main animated orb — changes appearance based on assistant state.
- * Idle: soft pulsing glow
- * Listening: ripple rings
- * Thinking: rotating arc
- * Speaking: wave bars
+ * Enhanced with multi-layer glows, premium borders, and depth effects.
  */
 import React, { useEffect } from "react";
 import { View, StyleSheet, Pressable } from "react-native";
@@ -27,16 +24,16 @@ type Props = {
 };
 
 export function OrbAnimation({ state, onPress, size = 120 }: Props) {
-  // Validate props
   if (!state) {
-    console.error('[OrbAnimation] Invalid state prop:', state);
+    console.error("[OrbAnimation] Invalid state prop:", state);
     return null;
   }
   
-  if (!onPress || typeof onPress !== 'function') {
-    console.error('[OrbAnimation] Invalid onPress prop:', onPress);
+  if (!onPress || typeof onPress !== "function") {
+    console.error("[OrbAnimation] Invalid onPress prop:", onPress);
     return null;
   }
+
   const pulse = useSharedValue(0);
   const ring1 = useSharedValue(0);
   const ring2 = useSharedValue(0);
@@ -59,9 +56,15 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
         -1
       );
     } else if (state === "listening") {
-      setTimeout(() => { ring1.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1); }, 0);
-      setTimeout(() => { ring2.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1); }, 600);
-      setTimeout(() => { ring3.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1); }, 1200);
+      setTimeout(() => {
+        ring1.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1);
+      }, 0);
+      setTimeout(() => {
+        ring2.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1);
+      }, 600);
+      setTimeout(() => {
+        ring3.value = withRepeat(withTiming(1, { duration: 1800, easing: Easing.out(Easing.ease) }), -1);
+      }, 1200);
     } else if (state === "thinking") {
       rotate.value = withRepeat(
         withTiming(360, { duration: 1200, easing: Easing.linear }),
@@ -88,24 +91,43 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
     return { transform: [{ scale }] };
   });
 
-  const glowStyle = useAnimatedStyle(() => {
+  const glow1Style = useAnimatedStyle(() => {
     const opacity =
-      state === "idle" ? interpolate(pulse.value, [0, 1], [0.3, 0.7]) :
-      state === "speaking" ? interpolate(pulse.value, [0, 1], [0.4, 0.85]) :
-      state === "listening" ? 0.7 :
-      state === "thinking" ? 0.5 : 0.3;
+      state === "idle" ? interpolate(pulse.value, [0, 1], [0.5, 0.8]) :
+      state === "speaking" ? interpolate(pulse.value, [0, 1], [0.6, 0.9]) :
+      state === "listening" ? 0.8 :
+      state === "thinking" ? 0.6 : 0.5;
     return { opacity };
   });
 
-  // Rings — defined at top level (rules of hooks respected)
+  const glow2Style = useAnimatedStyle(() => {
+    const opacity =
+      state === "idle" ? interpolate(pulse.value, [0, 1], [0.3, 0.5]) :
+      state === "speaking" ? interpolate(pulse.value, [0, 1], [0.4, 0.6]) :
+      state === "listening" ? 0.5 :
+      state === "thinking" ? 0.4 : 0.3;
+    return { opacity };
+  });
+
+  const glow3Style = useAnimatedStyle(() => {
+    const opacity =
+      state === "idle" ? interpolate(pulse.value, [0, 1], [0.2, 0.4]) :
+      state === "speaking" ? interpolate(pulse.value, [0, 1], [0.3, 0.5]) :
+      state === "listening" ? 0.4 :
+      state === "thinking" ? 0.3 : 0.2;
+    return { opacity };
+  });
+
   const ring1Style = useAnimatedStyle(() => ({
     opacity: interpolate(ring1.value, [0, 0.3, 1], [0.8, 0.6, 0]),
     transform: [{ scale: interpolate(ring1.value, [0, 1], [1, 2.2]) }],
   }));
+
   const ring2Style = useAnimatedStyle(() => ({
     opacity: interpolate(ring2.value, [0, 0.3, 1], [0.8, 0.6, 0]),
     transform: [{ scale: interpolate(ring2.value, [0, 1], [1, 2.2]) }],
   }));
+
   const ring3Style = useAnimatedStyle(() => ({
     opacity: interpolate(ring3.value, [0, 0.3, 1], [0.8, 0.6, 0]),
     transform: [{ scale: interpolate(ring3.value, [0, 1], [1, 2.2]) }],
@@ -123,10 +145,55 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
     "#EF4444";
 
   const s = size;
-  const ringBase = { position: "absolute" as const, width: s, height: s, borderRadius: s / 2, borderWidth: 2, borderColor: orbColor };
+  const ringBase = {
+    position: "absolute" as const,
+    width: s,
+    height: s,
+    borderRadius: s / 2,
+    borderWidth: 3,
+    borderColor: orbColor,
+  };
 
   return (
     <Pressable onPress={onPress} style={styles.container}>
+      {/* Multi-layer glow system */}
+      <Animated.View
+        style={[
+          styles.glow,
+          {
+            width: s * 1.8,
+            height: s * 1.8,
+            borderRadius: (s * 1.8) / 2,
+            backgroundColor: orbColor,
+          },
+          glow3Style,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.glow,
+          {
+            width: s * 1.5,
+            height: s * 1.5,
+            borderRadius: (s * 1.5) / 2,
+            backgroundColor: orbColor,
+          },
+          glow2Style,
+        ]}
+      />
+      <Animated.View
+        style={[
+          styles.glow,
+          {
+            width: s * 1.25,
+            height: s * 1.25,
+            borderRadius: (s * 1.25) / 2,
+            backgroundColor: orbColor,
+          },
+          glow1Style,
+        ]}
+      />
+
       {/* Pulse rings for listening */}
       {state === "listening" && (
         <>
@@ -136,21 +203,7 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
         </>
       )}
 
-      {/* Glow */}
-      <Animated.View
-        style={[
-          styles.glow,
-          {
-            width: s * 1.4,
-            height: s * 1.4,
-            borderRadius: (s * 1.4) / 2,
-            backgroundColor: orbColor,
-          },
-          glowStyle,
-        ]}
-      />
-
-      {/* Core orb */}
+      {/* Core orb with enhanced border and shadows */}
       <Animated.View style={coreStyle}>
         <View
           style={[
@@ -160,11 +213,28 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
               height: s,
               borderRadius: s / 2,
               backgroundColor: "#0A0F1E",
-              borderWidth: 2,
+              borderWidth: 4,
               borderColor: orbColor,
+              shadowColor: orbColor,
+              shadowOffset: { width: 0, height: 0 },
+              shadowOpacity: 0.8,
+              shadowRadius: 20,
             },
           ]}
         >
+          {/* Inner glow for depth */}
+          <View
+            style={[
+              styles.innerGlow,
+              {
+                width: s * 0.85,
+                height: s * 0.85,
+                borderRadius: (s * 0.85) / 2,
+                backgroundColor: orbColor,
+              },
+            ]}
+          />
+
           {/* Thinking spinner arc */}
           {state === "thinking" && (
             <Animated.View style={[StyleSheet.absoluteFill, styles.center, spinStyle]}>
@@ -172,7 +242,7 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
                 <Path
                   d="M 50 10 A 40 40 0 0 1 90 50"
                   stroke={orbColor}
-                  strokeWidth="4"
+                  strokeWidth="5"
                   fill="none"
                   strokeLinecap="round"
                 />
@@ -186,19 +256,19 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
               <Path
                 d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"
                 stroke={orbColor}
-                strokeWidth="1.8"
+                strokeWidth="2"
                 strokeLinecap="round"
               />
               <Path
                 d="M5 10a7 7 0 0 0 14 0"
                 stroke={orbColor}
-                strokeWidth="1.8"
+                strokeWidth="2"
                 strokeLinecap="round"
               />
               <Path
                 d="M12 19v3M9 22h6"
                 stroke={orbColor}
-                strokeWidth="1.8"
+                strokeWidth="2"
                 strokeLinecap="round"
               />
             </Svg>
@@ -230,11 +300,11 @@ function WaveBar({ height, color, index }: { height: number; color: string; inde
     );
   }, []);
   const style = useAnimatedStyle(() => ({
-    height: anim.value * 28,
+    height: anim.value * 32,
     backgroundColor: color,
-    width: 4,
-    borderRadius: 2,
-    marginHorizontal: 2,
+    width: 5,
+    borderRadius: 2.5,
+    marginHorizontal: 2.5,
   }));
   return <Animated.View style={style} />;
 }
@@ -249,14 +319,14 @@ const styles = StyleSheet.create({
   orb: {
     alignItems: "center",
     justifyContent: "center",
-    shadowColor: "#3B82F6",
-    shadowOpacity: 0.5,
-    shadowRadius: 20,
-    elevation: 10,
+    elevation: 15,
   },
   glow: {
     position: "absolute",
-    opacity: 0.3,
+  },
+  innerGlow: {
+    position: "absolute",
+    opacity: 0.15,
   },
   center: {
     alignItems: "center",
@@ -265,6 +335,6 @@ const styles = StyleSheet.create({
   waveBars: {
     flexDirection: "row",
     alignItems: "center",
-    height: 36,
+    height: 40,
   },
 });
