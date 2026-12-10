@@ -52,7 +52,7 @@ export class LightWebSearchEngine {
     try {
       // Parallel searches from multiple sources
       const [duckResults, wikiResults] = await Promise.all([
-        this.searchDuckDuckGo(query),
+        this.searchSearXNG(query),
         this.searchWikipedia(query),
       ]);
 
@@ -83,136 +83,118 @@ export class LightWebSearchEngine {
       console.error('[WebSearch] Enhanced search error:', error);
       
       // Fallback to basic search
-      const basicResults = await this.searchDuckDuckGo(query);
+      const basicResults = await this.searchSearXNG(query);
       return this.createFallbackResponse(query, basicResults);
     }
   }
 
   /**
    * Search DuckDuckGo (free, no API key)
+  /**
+   * Search SearXNG (100% free, no API key required)
+   * Uses public SearXNG instance for web search
    */
-  private async searchDuckDuckGo(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] ðŸ¦† Starting DuckDuckGo search for:', query);
+  private async searchSearXNG(query: string): Promise<SearchResult[]> {
+    console.log('[WebSearch] 🔍 Starting SearXNG search for:', query);
     
     try {
-      const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
-      console.log('[WebSearch] ðŸ¦† Fetching URL:', url);
-      
-      // Use DuckDuckGo Instant Answer API
-      const response = await fetch(url);
-      console.log('[WebSearch] ðŸ¦† Response status:', response.status, response.statusText);
+      // Public SearXNG instances (fallback chain)
+      const instances = [
+        'https://searx.be',
+        'https://search.sapti.me',
+        'https://searx.tiekoetter.com'
+      ];
 
-      // HTTP error handling with logging
-      if (!response.ok) {
-        console.error('[WebSearch] ==========================================');
-        console.error('[WebSearch] DUCKDUCKGO API HTTP ERROR:');
-        console.error('[WebSearch] Query:', query);
-        console.error('[WebSearch] HTTP Status:', response.status);
-        console.error('[WebSearch] HTTP Status Text:', response.statusText);
-        console.error('[WebSearch] ==========================================');
-        return []; // Return empty array, don't throw
-      }
+      let lastError: any = null;
 
-      // JSON parsing with validation
-      let data: any;
-      try {
-        data = await response.json();
-      } catch (parseError: any) {
-        console.error('[WebSearch] ==========================================');
-        console.error('[WebSearch] JSON PARSE ERROR:');
-        console.error('[WebSearch] Query:', query);
-        console.error('[WebSearch] Error:', parseError?.message ?? String(parseError));
-        console.error('[WebSearch] ==========================================');
-        return []; // Return empty array on parse failure
-      }
+      // Try each instance until one works
+      for (const instance of instances) {
+        try {
+          const url = `${instance}/search?q=${encodeURIComponent(query)}&format=json&categories=general`;
+          console.log('[WebSearch] 🔍 Trying SearXNG instance:', instance);
+          console.log('[WebSearch] 🔍 Fetching URL:', url);
+          
+          const response = await fetch(url, {
+            headers: {
+              'User-Agent': 'Light-Native-Assistant/1.0',
+            },
+            // Shorter timeout for public instances
+            signal: AbortSignal.timeout(10000), // 10 second timeout
+          });
 
-      // Response structure logging
-      console.log('[WebSearch] âœ… DuckDuckGo response received:');
-      console.log('[WebSearch]    - Abstract present:', !!data?.Abstract);
-      console.log('[WebSearch]    - RelatedTopics present:', !!data?.RelatedTopics);
-      console.log('[WebSearch]    - RelatedTopics count:', data?.RelatedTopics?.length ?? 0);
-      console.log('[WebSearch]    - Infobox present:', !!data?.Infobox);
-      
-      const results: SearchResult[] = [];
+          console.log('[WebSearch] 🔍 Response status:', response.status, response.statusText);
 
-      // Extract abstract (main answer)
-      if (data?.Abstract) {
-        console.log('[WebSearch] ðŸ¦† Found Abstract result');
-        results.push({
-          title: data?.Heading ?? query,
-          snippet: data.Abstract,
-          link: data?.AbstractURL ?? '',
-          source: 'DuckDuckGo',
-          relevanceScore: 1.0,
-          domain: this.extractDomain(data?.AbstractURL ?? ''),
-        });
-      }
+          if (!response.ok) {
+            console.warn('[WebSearch] ⚠️  SearXNG instance returned error:', response.status);
+            lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
+            continue; // Try next instance
+          }
 
-      // Extract related topics - DEFENSIVE ARRAY OPERATIONS
-      if (data?.RelatedTopics && Array.isArray(data.RelatedTopics)) {
-        console.log('[WebSearch] ðŸ¦† Processing', data.RelatedTopics.length, 'related topics');
-        for (const topic of (data.RelatedTopics ?? []).slice(0, 5)) {
-          if (topic?.Text && topic?.FirstURL) {
+          // JSON parsing
+          let data: any;
+          try {
+            data = await response.json();
+          } catch (parseError: any) {
+            console.warn('[WebSearch] ⚠️  JSON parse failed for instance:', instance);
+            lastError = parseError;
+            continue; // Try next instance
+          }
+
+          // Validate response structure
+          if (!data?.results || !Array.isArray(data.results)) {
+            console.warn('[WebSearch] ⚠️  Invalid response structure from:', instance);
+            lastError = new Error('Invalid response structure');
+            continue; // Try next instance
+          }
+
+          console.log('[WebSearch] ✅ SearXNG response received from:', instance);
+          console.log('[WebSearch]    - Results count:', data.results.length);
+
+          const results: SearchResult[] = [];
+
+          // Extract results with safe property access
+          for (const item of (data.results ?? []).slice(0, 10)) {
+            if (!item?.url || !item?.title) {
+              continue; // Skip invalid results
+            }
+
             results.push({
-              title: topic.Text.substring(0, 100),
-              snippet: topic.Text,
-              link: topic.FirstURL,
-              source: 'DuckDuckGo Related',
-              relevanceScore: 0.8,
-              domain: this.extractDomain(topic.FirstURL),
+              title: item.title ?? 'Untitled',
+              snippet: item.content ?? item.title ?? '',
+              link: item.url,
+              source: item.engine ?? 'SearXNG',
+              relevanceScore: item.score ?? 0.5,
+              domain: this.extractDomain(item.url),
             });
           }
-          
-          // Handle nested topics - DEFENSIVE ARRAY OPERATIONS
-          if (topic?.Topics && Array.isArray(topic.Topics)) {
-            for (const subTopic of (topic.Topics ?? []).slice(0, 2)) {
-              if (subTopic?.Text && subTopic?.FirstURL) {
-                results.push({
-                  title: subTopic.Text.substring(0, 100),
-                  snippet: subTopic.Text,
-                  link: subTopic.FirstURL,
-                  source: 'DuckDuckGo',
-                  relevanceScore: 0.7,
-                  domain: this.extractDomain(subTopic.FirstURL),
-                });
-              }
-            }
+
+          console.log('[WebSearch] ✅ SearXNG extraction complete:');
+          console.log('[WebSearch]    - Total results:', results.length);
+          if (results.length > 0) {
+            console.log('[WebSearch]    - First result source:', results[0]?.source ?? 'Unknown');
+            console.log('[WebSearch]    - First result snippet:', (results[0]?.snippet ?? '').substring(0, 100));
           }
+
+          return results;
+
+        } catch (instanceError: any) {
+          console.warn('[WebSearch] ⚠️  Error with instance:', instance, instanceError?.message ?? String(instanceError));
+          lastError = instanceError;
+          continue; // Try next instance
         }
       }
 
-      // Extract infobox - SAFE ACCESS WITH ARRAY VALIDATION
-      if (data?.Infobox?.content && Array.isArray(data.Infobox.content)) {
-        console.log('[WebSearch] ðŸ¦† Found Infobox with', data.Infobox.content.length, 'items');
-        const infoText = (data.Infobox.content ?? [])
-          .map((item: any) => `${item?.label ?? 'Unknown'}: ${item?.value ?? 'N/A'}`)
-          .join('. ');
-        
-        if (infoText) {
-          results.push({
-            title: `${data?.Heading ?? query} - Quick Facts`,
-            snippet: infoText,
-            link: data?.AbstractURL ?? '',
-            source: 'DuckDuckGo Infobox',
-            relevanceScore: 0.9,
-            domain: this.extractDomain(data?.AbstractURL ?? ''),
-          });
-        }
-      }
+      // All instances failed
+      console.error('[WebSearch] ==========================================');
+      console.error('[WebSearch] ALL SEARXNG INSTANCES FAILED:');
+      console.error('[WebSearch] Query:', query);
+      console.error('[WebSearch] Last error:', lastError?.message ?? String(lastError));
+      console.error('[WebSearch] ==========================================');
+      return []; // Return empty array, don't throw
 
-      // Results summary logging
-      console.log('[WebSearch] âœ… DuckDuckGo extraction complete:');
-      console.log('[WebSearch]    - Total results:', results.length);
-      if (results.length > 0) {
-        console.log('[WebSearch]    - First result source:', results[0].source);
-        console.log('[WebSearch]    - First result snippet:', results[0].snippet.substring(0, 100));
-      }
-      
-      return results;
-      
     } catch (error: any) {
       console.error('[WebSearch] ==========================================');
-      console.error('[WebSearch] DUCKDUCKGO SEARCH ERROR:');
+      console.error('[WebSearch] SEARXNG SEARCH ERROR:');
       console.error('[WebSearch] Query:', query);
       console.error('[WebSearch] Error message:', error?.message ?? String(error));
       console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
@@ -220,12 +202,13 @@ export class LightWebSearchEngine {
       return []; // Always return valid array, never throw
     }
   }
+  }
 
   /**
    * Search Wikipedia
    */
   private async searchWikipedia(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] 📚 Starting Wikipedia search for:', query);
+    console.log('[WebSearch] ?? Starting Wikipedia search for:', query);
     
     try {
       // Wikipedia API - opensearch
@@ -267,7 +250,7 @@ export class LightWebSearchEngine {
         const urls = data[3] ?? [];
 
         // Task 5.4: Log titles count, descriptions count, URLs count
-        console.log('[WebSearch] ✅ Wikipedia response received:');
+        console.log('[WebSearch] ? Wikipedia response received:');
         console.log('[WebSearch]    - Titles count:', titles.length);
         console.log('[WebSearch]    - Descriptions count:', descriptions.length);
         console.log('[WebSearch]    - URLs count:', urls.length);
@@ -285,12 +268,12 @@ export class LightWebSearchEngine {
           });
         }
       } else {
-        console.warn('[WebSearch] ⚠️ Wikipedia response format unexpected');
+        console.warn('[WebSearch] ?? Wikipedia response format unexpected');
         console.warn('[WebSearch]    - Is array:', Array.isArray(data));
         console.warn('[WebSearch]    - Length:', data?.length ?? 0);
       }
 
-      console.log('[WebSearch] ✅ Wikipedia extraction complete:', results.length, 'results');
+      console.log('[WebSearch] ? Wikipedia extraction complete:', results.length, 'results');
       return results;
       
     } catch (error: any) {
@@ -567,7 +550,7 @@ export class LightWebSearchEngine {
    */
   async quickSearch(query: string): Promise<{ answer: string; source: string }> {
     try {
-      const results = await this.searchDuckDuckGo(query);
+      const results = await this.searchSearXNG(query);
       
       if (results && Array.isArray(results) && results.length > 0) {
         return {
