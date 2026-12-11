@@ -89,7 +89,7 @@ export class LightWebSearchEngine {
   }
 
   /**
-   * Search DuckDuckGo (free, no API key)
+   * Search SearXNG (100% free, no API key required)
   /**
    * Search SearXNG (100% free, no API key required)
    * Uses public SearXNG instance for web search
@@ -98,66 +98,44 @@ export class LightWebSearchEngine {
     console.log('[WebSearch] 🔍 Starting SearXNG search for:', query);
     
     try {
-      // Public SearXNG instances (fallback chain)
-      const instances = [
-        'https://searx.be',
-        'https://search.sapti.me',
-        'https://searx.tiekoetter.com'
-      ];
-
+      const instances = ['https://searx.be', 'https://search.sapti.me', 'https://searx.tiekoetter.com'];
       let lastError: any = null;
 
-      // Try each instance until one works
       for (const instance of instances) {
         try {
           const url = `${instance}/search?q=${encodeURIComponent(query)}&format=json&categories=general`;
           console.log('[WebSearch] 🔍 Trying SearXNG instance:', instance);
-          console.log('[WebSearch] 🔍 Fetching URL:', url);
           
-          const response = await fetch(url, {
-            headers: {
-              'User-Agent': 'Light-Native-Assistant/1.0',
-            },
-            // Shorter timeout for public instances
-            signal: AbortSignal.timeout(10000), // 10 second timeout
-          });
-
+          const response = await fetch(url, { headers: { 'User-Agent': 'Light-Native-Assistant/1.0' } });
           console.log('[WebSearch] 🔍 Response status:', response.status, response.statusText);
 
           if (!response.ok) {
             console.warn('[WebSearch] ⚠️  SearXNG instance returned error:', response.status);
             lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
-            continue; // Try next instance
+            continue;
           }
 
-          // JSON parsing
           let data: any;
           try {
             data = await response.json();
           } catch (parseError: any) {
             console.warn('[WebSearch] ⚠️  JSON parse failed for instance:', instance);
             lastError = parseError;
-            continue; // Try next instance
+            continue;
           }
 
-          // Validate response structure
           if (!data?.results || !Array.isArray(data.results)) {
             console.warn('[WebSearch] ⚠️  Invalid response structure from:', instance);
             lastError = new Error('Invalid response structure');
-            continue; // Try next instance
+            continue;
           }
 
           console.log('[WebSearch] ✅ SearXNG response received from:', instance);
           console.log('[WebSearch]    - Results count:', data.results.length);
 
           const results: SearchResult[] = [];
-
-          // Extract results with safe property access
           for (const item of (data.results ?? []).slice(0, 10)) {
-            if (!item?.url || !item?.title) {
-              continue; // Skip invalid results
-            }
-
+            if (!item?.url || !item?.title) continue;
             results.push({
               title: item.title ?? 'Untitled',
               snippet: item.content ?? item.title ?? '',
@@ -168,29 +146,22 @@ export class LightWebSearchEngine {
             });
           }
 
-          console.log('[WebSearch] ✅ SearXNG extraction complete:');
-          console.log('[WebSearch]    - Total results:', results.length);
-          if (results.length > 0) {
-            console.log('[WebSearch]    - First result source:', results[0]?.source ?? 'Unknown');
-            console.log('[WebSearch]    - First result snippet:', (results[0]?.snippet ?? '').substring(0, 100));
-          }
-
+          console.log('[WebSearch] ✅ SearXNG extraction complete:', results.length, 'results');
           return results;
 
         } catch (instanceError: any) {
           console.warn('[WebSearch] ⚠️  Error with instance:', instance, instanceError?.message ?? String(instanceError));
           lastError = instanceError;
-          continue; // Try next instance
+          continue;
         }
       }
 
-      // All instances failed
       console.error('[WebSearch] ==========================================');
       console.error('[WebSearch] ALL SEARXNG INSTANCES FAILED:');
       console.error('[WebSearch] Query:', query);
       console.error('[WebSearch] Last error:', lastError?.message ?? String(lastError));
       console.error('[WebSearch] ==========================================');
-      return []; // Return empty array, don't throw
+      return [];
 
     } catch (error: any) {
       console.error('[WebSearch] ==========================================');
@@ -199,7 +170,7 @@ export class LightWebSearchEngine {
       console.error('[WebSearch] Error message:', error?.message ?? String(error));
       console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
       console.error('[WebSearch] ==========================================');
-      return []; // Always return valid array, never throw
+      return [];
     }
   }
   }
@@ -208,7 +179,7 @@ export class LightWebSearchEngine {
    * Search Wikipedia
    */
   private async searchWikipedia(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] ?? Starting Wikipedia search for:', query);
+    console.log('[WebSearch] 📚 Starting Wikipedia search for:', query);
     
     try {
       // Wikipedia API - opensearch
@@ -250,7 +221,7 @@ export class LightWebSearchEngine {
         const urls = data[3] ?? [];
 
         // Task 5.4: Log titles count, descriptions count, URLs count
-        console.log('[WebSearch] ? Wikipedia response received:');
+        console.log('[WebSearch] ✅ Wikipedia response received:');
         console.log('[WebSearch]    - Titles count:', titles.length);
         console.log('[WebSearch]    - Descriptions count:', descriptions.length);
         console.log('[WebSearch]    - URLs count:', urls.length);
@@ -268,12 +239,12 @@ export class LightWebSearchEngine {
           });
         }
       } else {
-        console.warn('[WebSearch] ?? Wikipedia response format unexpected');
+        console.warn('[WebSearch] ⚠️ Wikipedia response format unexpected');
         console.warn('[WebSearch]    - Is array:', Array.isArray(data));
         console.warn('[WebSearch]    - Length:', data?.length ?? 0);
       }
 
-      console.log('[WebSearch] ? Wikipedia extraction complete:', results.length, 'results');
+      console.log('[WebSearch] ✅ Wikipedia extraction complete:', results.length, 'results');
       return results;
       
     } catch (error: any) {
