@@ -158,7 +158,7 @@ export class LightBrain {
           snippet: enhancedResults.mainAnswer,
           url: enhancedResults.sources[0]?.link || '',
           link: enhancedResults.sources[0]?.link || '',
-          instructions: enhancedResults.synthesizedInfo.keyPoints,
+          instructions: enhancedResults.synthesizedInfo?.keyPoints ?? [],
         });
       }
 
