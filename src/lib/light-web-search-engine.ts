@@ -86,6 +86,7 @@ export class LightWebSearchEngine {
       const basicResults = await this.searchSearXNG(query);
       return this.createFallbackResponse(query, basicResults);
     }
+  }
 
   /**
    * Search SearXNG (100% free, no API key required)
