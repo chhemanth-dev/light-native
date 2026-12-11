@@ -1,9 +1,9 @@
-﻿/**
- * The main animated orb — changes appearance based on assistant state.
+/**
+ * The main animated orb � changes appearance based on assistant state.
  * Enhanced with multi-layer glows, premium borders, and depth effects.
  */
 import React, { useEffect } from "react";
-import { View, StyleSheet, Pressable } from "react-native";
+import { View, StyleSheet, Pressable, Text } from "react-native";
 import Animated, {
   useSharedValue,
   useAnimatedStyle,
@@ -26,12 +26,26 @@ type Props = {
 export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   if (!state) {
     console.error("[OrbAnimation] Invalid state prop:", state);
-    return null;
+    return (
+      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
+        </View>
+        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid State</Text>
+      </View>
+    );
   }
   
   if (!onPress || typeof onPress !== "function") {
     console.error("[OrbAnimation] Invalid onPress prop:", onPress);
-    return null;
+    return (
+      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
+        </View>
+        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid Handler</Text>
+      </View>
+    );
   }
 
   const pulse = useSharedValue(0);
