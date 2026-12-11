@@ -477,6 +477,7 @@ export class LightWebSearchEngine {
     } catch {
       return 'unknown';
     }
+  }
 
   /**
    * Create fallback response when enhanced search fails
