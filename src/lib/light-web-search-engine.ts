@@ -1,4 +1,4 @@
-﻿/**
+/**
  * Light Web Search Engine
  * Enhanced internet information retrieval
  * Features: Multi-source, smart synthesis, verification, deep search
@@ -93,7 +93,7 @@ export class LightWebSearchEngine {
    * Uses public SearXNG instance for web search
    */
   private async searchSearXNG(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] 🔍 Starting SearXNG search for:', query);
+    console.log('[WebSearch] ?? Starting SearXNG search for:', query);
     
     try {
       const instances = ['https://searx.be', 'https://search.sapti.me', 'https://searx.tiekoetter.com'];
@@ -102,13 +102,13 @@ export class LightWebSearchEngine {
       for (const instance of instances) {
         try {
           const url = `${instance}/search?q=${encodeURIComponent(query)}&format=json&categories=general`;
-          console.log('[WebSearch] 🔍 Trying SearXNG instance:', instance);
+          console.log('[WebSearch] ?? Trying SearXNG instance:', instance);
           
           const response = await fetch(url, { headers: { 'User-Agent': 'Light-Native-Assistant/1.0' } });
-          console.log('[WebSearch] 🔍 Response status:', response.status, response.statusText);
+          console.log('[WebSearch] ?? Response status:', response.status, response.statusText);
 
           if (!response.ok) {
-            console.warn('[WebSearch] ⚠️  SearXNG instance returned error:', response.status);
+            console.warn('[WebSearch] ??  SearXNG instance returned error:', response.status);
             lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
             continue;
           }
@@ -117,18 +117,18 @@ export class LightWebSearchEngine {
           try {
             data = await response.json();
           } catch (parseError: any) {
-            console.warn('[WebSearch] ⚠️  JSON parse failed for instance:', instance);
+            console.warn('[WebSearch] ??  JSON parse failed for instance:', instance);
             lastError = parseError;
             continue;
           }
 
           if (!data?.results || !Array.isArray(data.results)) {
-            console.warn('[WebSearch] ⚠️  Invalid response structure from:', instance);
+            console.warn('[WebSearch] ??  Invalid response structure from:', instance);
             lastError = new Error('Invalid response structure');
             continue;
           }
 
-          console.log('[WebSearch] ✅ SearXNG response received from:', instance);
+          console.log('[WebSearch] ? SearXNG response received from:', instance);
           console.log('[WebSearch]    - Results count:', data.results.length);
 
           const results: SearchResult[] = [];
@@ -144,11 +144,11 @@ export class LightWebSearchEngine {
             });
           }
 
-          console.log('[WebSearch] ✅ SearXNG extraction complete:', results.length, 'results');
+          console.log('[WebSearch] ? SearXNG extraction complete:', results.length, 'results');
           return results;
 
         } catch (instanceError: any) {
-          console.warn('[WebSearch] ⚠️  Error with instance:', instance, instanceError?.message ?? String(instanceError));
+          console.warn('[WebSearch] ??  Error with instance:', instance, instanceError?.message ?? String(instanceError));
           lastError = instanceError;
           continue;
         }
@@ -176,7 +176,7 @@ export class LightWebSearchEngine {
    * Search Wikipedia
    */
   private async searchWikipedia(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] 📚 Starting Wikipedia search for:', query);
+    console.log('[WebSearch] ?? Starting Wikipedia search for:', query);
     
     try {
       // Wikipedia API - opensearch
@@ -218,7 +218,7 @@ export class LightWebSearchEngine {
         const urls = data[3] ?? [];
 
         // Task 5.4: Log titles count, descriptions count, URLs count
-        console.log('[WebSearch] ✅ Wikipedia response received:');
+        console.log('[WebSearch] ? Wikipedia response received:');
         console.log('[WebSearch]    - Titles count:', titles.length);
         console.log('[WebSearch]    - Descriptions count:', descriptions.length);
         console.log('[WebSearch]    - URLs count:', urls.length);
@@ -236,12 +236,12 @@ export class LightWebSearchEngine {
           });
         }
       } else {
-        console.warn('[WebSearch] ⚠️ Wikipedia response format unexpected');
+        console.warn('[WebSearch] ?? Wikipedia response format unexpected');
         console.warn('[WebSearch]    - Is array:', Array.isArray(data));
         console.warn('[WebSearch]    - Length:', data?.length ?? 0);
       }
 
-      console.log('[WebSearch] ✅ Wikipedia extraction complete:', results.length, 'results');
+      console.log('[WebSearch] ? Wikipedia extraction complete:', results.length, 'results');
       return results;
       
     } catch (error: any) {
@@ -253,6 +253,7 @@ export class LightWebSearchEngine {
       console.error('[WebSearch] ==========================================');
       return []; // Always return valid array, never throw
     }
+  }
 
   /**
    * Combine and rank results from multiple sources
@@ -361,17 +362,17 @@ export class LightWebSearchEngine {
     results: SearchResult[],
     synthesized: { summary: string; confidence: number }
   ): string {
-    console.log('[WebSearch] ðŸ“ Creating main answer from', results.length, 'results');
+    console.log('[WebSearch] 📝 Creating main answer from', results.length, 'results');
     
     if (results.length === 0) {
-      console.log('[WebSearch] âš ï¸ No results to create answer from');
+      console.log('[WebSearch] ⚠️ No results to create answer from');
       return "I searched online but couldn't find specific information about that, sir. Could you rephrase your question or be more specific?";
     }
 
     const topResult = results[0];
     const lower = query.toLowerCase();
 
-    console.log('[WebSearch] ðŸ“ Top result:', {
+    console.log('[WebSearch] 📝 Top result:', {
       source: topResult.source,
       snippet: topResult.snippet.substring(0, 100),
       relevance: topResult.relevanceScore,
@@ -383,17 +384,17 @@ export class LightWebSearchEngine {
 
       // Add source attribution
       if (topResult.source === 'Wikipedia') {
-        answer += `\n\nðŸ“š Source: Wikipedia`;
+        answer += `\n\n📚 Source: Wikipedia`;
       } else if (topResult.link) {
-        answer += `\n\nðŸ”— Source: ${topResult.domain}`;
+        answer += `\n\n🔗 Source: ${topResult.domain}`;
       }
 
-      console.log('[WebSearch] âœ… Created definition answer:', answer.substring(0, 100));
+      console.log('[WebSearch] ✅ Created definition answer:', answer.substring(0, 100));
       return answer;
     }
 
     // For other questions, use synthesized summary
-    console.log('[WebSearch] âœ… Using synthesized summary');
+    console.log('[WebSearch] ✅ Using synthesized summary');
     
     // Conversational format for other questions
     let answer = `Based on what I found from ${results.length} source${results.length > 1 ? 's' : ''}:\n\n`;
@@ -408,7 +409,7 @@ export class LightWebSearchEngine {
     }
 
     // Add source
-    answer += `\nðŸ“š Primary source: ${topResult.source}`;
+    answer += `\n📚 Primary source: ${topResult.source}`;
 
     return answer;
   }
