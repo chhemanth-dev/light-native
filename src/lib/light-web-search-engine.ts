@@ -89,8 +89,6 @@ export class LightWebSearchEngine {
 
   /**
    * Search SearXNG (100% free, no API key required)
-  /**
-   * Search SearXNG (100% free, no API key required)
    * Uses public SearXNG instance for web search
    */
   private async searchSearXNG(query: string): Promise<SearchResult[]> {
