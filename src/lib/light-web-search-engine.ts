@@ -86,7 +86,6 @@ export class LightWebSearchEngine {
       const basicResults = await this.searchSearXNG(query);
       return this.createFallbackResponse(query, basicResults);
     }
-  }
 
   /**
    * Search SearXNG (100% free, no API key required)
@@ -173,7 +172,6 @@ export class LightWebSearchEngine {
       return [];
     }
   }
-  }
 
   /**
    * Search Wikipedia
@@ -256,7 +254,6 @@ export class LightWebSearchEngine {
       console.error('[WebSearch] ==========================================');
       return []; // Always return valid array, never throw
     }
-  }
 
   /**
    * Combine and rank results from multiple sources
@@ -480,7 +477,6 @@ export class LightWebSearchEngine {
     } catch {
       return 'unknown';
     }
-  }
 
   /**
    * Create fallback response when enhanced search fails
