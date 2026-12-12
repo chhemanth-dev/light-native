@@ -1,5 +1,5 @@
-﻿/**
- * The main animated orb — changes appearance based on assistant state.
+/**
+ * The main animated orb � changes appearance based on assistant state.
  * Enhanced with multi-layer glows, premium borders, and depth effects.
  */
 import React, { useEffect } from "react";
@@ -129,7 +129,7 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   }));
 
   const spinStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `deg` }],
+    transform: [{ rotate: `${rotate.value}deg` }],
   }));
 
   // AFTER all hooks are called, validate props and render error UI if needed
