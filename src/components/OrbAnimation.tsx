@@ -1,5 +1,5 @@
-/**
- * The main animated orb � changes appearance based on assistant state.
+﻿/**
+ * The main animated orb — changes appearance based on assistant state.
  * Enhanced with multi-layer glows, premium borders, and depth effects.
  */
 import React, { useEffect } from "react";
@@ -24,30 +24,8 @@ type Props = {
 };
 
 export function OrbAnimation({ state, onPress, size = 120 }: Props) {
-  if (!state) {
-    console.error("[OrbAnimation] Invalid state prop:", state);
-    return (
-      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
-        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
-        </View>
-        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid State</Text>
-      </View>
-    );
-  }
-  
-  if (!onPress || typeof onPress !== "function") {
-    console.error("[OrbAnimation] Invalid onPress prop:", onPress);
-    return (
-      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
-        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
-          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
-        </View>
-        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid Handler</Text>
-      </View>
-    );
-  }
-
+  // CRITICAL: All hooks must be called unconditionally before any early returns
+  // This follows React Hooks rules to prevent "Rendered fewer hooks than expected" error
   const pulse = useSharedValue(0);
   const ring1 = useSharedValue(0);
   const ring2 = useSharedValue(0);
@@ -55,6 +33,9 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   const rotate = useSharedValue(0);
 
   useEffect(() => {
+    // Skip animation setup if props are invalid
+    if (!state) return;
+
     cancelAnimation(pulse);
     cancelAnimation(ring1);
     cancelAnimation(ring2);
@@ -148,8 +129,33 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   }));
 
   const spinStyle = useAnimatedStyle(() => ({
-    transform: [{ rotate: `${rotate.value}deg` }],
+    transform: [{ rotate: `deg` }],
   }));
+
+  // AFTER all hooks are called, validate props and render error UI if needed
+  if (!state) {
+    console.error("[OrbAnimation] Invalid state prop:", state);
+    return (
+      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
+        </View>
+        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid State</Text>
+      </View>
+    );
+  }
+  
+  if (!onPress || typeof onPress !== "function") {
+    console.error("[OrbAnimation] Invalid onPress prop:", onPress);
+    return (
+      <View style={[styles.container, { borderWidth: 3, borderColor: "#EF4444" }]}>
+        <View style={{ width: 80, height: 80, borderRadius: 40, backgroundColor: "#7F1D1D", alignItems: "center", justifyContent: "center" }}>
+          <Text style={{ color: "#FEE2E2", fontSize: 24 }}>??</Text>
+        </View>
+        <Text style={{ color: "#EF4444", marginTop: 8, fontSize: 12 }}>Invalid Handler</Text>
+      </View>
+    );
+  }
 
   const orbColor =
     state === "idle" ? "#3B82F6" :
