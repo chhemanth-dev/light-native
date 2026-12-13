@@ -42,6 +42,9 @@ export class LightWebSearchEngine {
     'reddit.com',
   ];
 
+  // Task 5.1: Circuit breaker state management
+  private circuitBreakers = new Map<string, { failures: number; lastFailure: number; isOpen: boolean }>();
+
   /**
    * Enhanced multi-source search
    * Searches DuckDuckGo, Wikipedia, and other sources
@@ -89,26 +92,91 @@ export class LightWebSearchEngine {
   }
 
   /**
+   * Task 5.2: Calculate exponential backoff with jitter
+   * Returns delay in milliseconds with random jitter (0-500ms)
+   */
+  private calculateBackoff(attemptNumber: number): number {
+    const baseDelay = Math.min(1000 * Math.pow(2, attemptNumber), 16000);
+    const jitter = Math.random() * 500;
+    return baseDelay + jitter;
+  }
+
+  /**
    * Search SearXNG (100% free, no API key required)
    * Uses public SearXNG instance for web search
+   * With exponential backoff, circuit breaker, and Retry-After support
    */
   private async searchSearXNG(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] ?? Starting SearXNG search for:', query);
+    console.log('[WebSearch] 🔍 Starting SearXNG search for:', query);
     
     try {
       const instances = ['https://searx.be', 'https://search.sapti.me', 'https://searx.tiekoetter.com'];
+      const instanceAttempts = new Map<string, number>();
       let lastError: any = null;
 
       for (const instance of instances) {
         try {
+          // Task 5.1: Circuit breaker check - skip instance if circuit is open
+          const breaker = this.circuitBreakers.get(instance);
+          if (breaker?.isOpen && Date.now() - breaker.lastFailure < 60000) {
+            const remainingCooldown = Math.ceil((60000 - (Date.now() - breaker.lastFailure)) / 1000);
+            console.log('[WebSearch] 🔌 Circuit breaker open, skipping instance:', instance);
+            console.log('[WebSearch]    - Cooldown remaining:', remainingCooldown, 'seconds');
+            console.log('[WebSearch]    - Circuit breaker status:', breaker);
+            continue;
+          }
+
+          // Task 5.2: Apply exponential backoff with jitter before retry
+          const attemptNumber = instanceAttempts.get(instance) ?? 0;
+          if (attemptNumber > 0) {
+            const backoffMs = this.calculateBackoff(attemptNumber);
+            console.log('[WebSearch] ⏳ Applying backoff:', Math.round(backoffMs), 'ms for attempt:', attemptNumber + 1);
+            await new Promise(resolve => setTimeout(resolve, backoffMs));
+          }
+
           const url = `${instance}/search?q=${encodeURIComponent(query)}&format=json&categories=general`;
-          console.log('[WebSearch] ?? Trying SearXNG instance:', instance);
+          console.log('[WebSearch] 🌐 Trying SearXNG instance:', instance, '(attempt', attemptNumber + 1, ')');
           
           const response = await fetch(url, { headers: { 'User-Agent': 'Light-Native-Assistant/1.0' } });
-          console.log('[WebSearch] ?? Response status:', response.status, response.statusText);
+          console.log('[WebSearch] 📡 Response status:', response.status, response.statusText);
 
           if (!response.ok) {
-            console.warn('[WebSearch] ??  SearXNG instance returned error:', response.status);
+            console.warn('[WebSearch] ⚠️  SearXNG instance returned error:', response.status);
+            
+            // Task 5.3: Parse and respect Retry-After header
+            const retryAfter = response.headers.get('Retry-After');
+            if (retryAfter) {
+              const retryMs = parseInt(retryAfter) * 1000;
+              console.log('[WebSearch] ⏱️  Respecting Retry-After:', retryAfter, 'seconds');
+              await new Promise(resolve => setTimeout(resolve, retryMs));
+            }
+
+            // Track failure attempt
+            instanceAttempts.set(instance, attemptNumber + 1);
+            
+            // Task 5.1: Update circuit breaker state after failure
+            const currentBreaker = this.circuitBreakers.get(instance) || { failures: 0, lastFailure: 0, isOpen: false };
+            const newFailures = currentBreaker.failures + 1;
+            
+            if (newFailures >= 3) {
+              // Open circuit breaker after 3 consecutive failures
+              this.circuitBreakers.set(instance, {
+                failures: newFailures,
+                lastFailure: Date.now(),
+                isOpen: true
+              });
+              console.log('[WebSearch] 🔌 Circuit breaker activated for:', instance);
+              console.log('[WebSearch]    - Consecutive failures:', newFailures);
+              console.log('[WebSearch]    - Cooldown period: 60 seconds');
+            } else {
+              this.circuitBreakers.set(instance, {
+                failures: newFailures,
+                lastFailure: Date.now(),
+                isOpen: false
+              });
+              console.log('[WebSearch] 📊 Circuit breaker status:', instance, '- failures:', newFailures, '/3');
+            }
+            
             lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
             continue;
           }
@@ -117,18 +185,24 @@ export class LightWebSearchEngine {
           try {
             data = await response.json();
           } catch (parseError: any) {
-            console.warn('[WebSearch] ??  JSON parse failed for instance:', instance);
+            console.warn('[WebSearch] ⚠️  JSON parse failed for instance:', instance);
+            instanceAttempts.set(instance, attemptNumber + 1);
             lastError = parseError;
             continue;
           }
 
           if (!data?.results || !Array.isArray(data.results)) {
-            console.warn('[WebSearch] ??  Invalid response structure from:', instance);
+            console.warn('[WebSearch] ⚠️  Invalid response structure from:', instance);
+            instanceAttempts.set(instance, attemptNumber + 1);
             lastError = new Error('Invalid response structure');
             continue;
           }
 
-          console.log('[WebSearch] ? SearXNG response received from:', instance);
+          // Task 5.1: Reset circuit breaker on successful response
+          this.circuitBreakers.set(instance, { failures: 0, lastFailure: 0, isOpen: false });
+          console.log('[WebSearch] ✅ Circuit breaker reset for:', instance);
+
+          console.log('[WebSearch] ✅ SearXNG response received from:', instance);
           console.log('[WebSearch]    - Results count:', data.results.length);
 
           const results: SearchResult[] = [];
@@ -144,22 +218,33 @@ export class LightWebSearchEngine {
             });
           }
 
-          console.log('[WebSearch] ? SearXNG extraction complete:', results.length, 'results');
+          console.log('[WebSearch] ✅ SearXNG extraction complete:', results.length, 'results');
           return results;
 
         } catch (instanceError: any) {
-          console.warn('[WebSearch] ??  Error with instance:', instance, instanceError?.message ?? String(instanceError));
+          console.warn('[WebSearch] ⚠️  Error with instance:', instance, instanceError?.message ?? String(instanceError));
+          const attemptNumber = instanceAttempts.get(instance) ?? 0;
+          instanceAttempts.set(instance, attemptNumber + 1);
           lastError = instanceError;
           continue;
         }
       }
 
+      // Task 5.4: Graceful fallback when all instances fail
       console.error('[WebSearch] ==========================================');
       console.error('[WebSearch] ALL SEARXNG INSTANCES FAILED:');
       console.error('[WebSearch] Query:', query);
       console.error('[WebSearch] Last error:', lastError?.message ?? String(lastError));
       console.error('[WebSearch] ==========================================');
-      return [];
+      
+      return [{
+        title: 'Search Temporarily Unavailable',
+        snippet: 'All search instances are experiencing high traffic. Please try again in a moment.',
+        link: '',
+        source: 'System',
+        relevanceScore: 0,
+        domain: ''
+      }];
 
     } catch (error: any) {
       console.error('[WebSearch] ==========================================');
@@ -168,7 +253,16 @@ export class LightWebSearchEngine {
       console.error('[WebSearch] Error message:', error?.message ?? String(error));
       console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
       console.error('[WebSearch] ==========================================');
-      return [];
+      
+      // Task 5.4: Return graceful fallback instead of empty array
+      return [{
+        title: 'Search Temporarily Unavailable',
+        snippet: 'All search instances are experiencing high traffic. Please try again in a moment.',
+        link: '',
+        source: 'System',
+        relevanceScore: 0,
+        domain: ''
+      }];
     }
   }
 

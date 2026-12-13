@@ -1,0 +1,92 @@
+﻿/**
+ * Light Web Search Engine
+ * Enhanced internet information retrieval
+ * Features: Multi-source, smart synthesis, verification, deep search
+ */
+
+export interface SearchResult {
+  title: string;
+  snippet: string;
+  link: string;
+  source: string;
+  relevanceScore: number;
+  publishedDate?: string;
+  domain: string;
+}
+
+export interface EnhancedSearchResponse {
+  query: string;
+  mainAnswer: string;
+  sources: SearchResult[];
+  relatedQuestions: string[];
+  synthesizedInfo: {
+    keyPoints: string[];
+    summary: string;
+    confidence: number;
+  };
+  followUpSuggestions: string[];
+}
+
+export class LightWebSearchEngine {
+  private readonly MAX_RESULTS = 10;
+  private readonly TRUSTED_DOMAINS = [
+    'wikipedia.org',
+    'britannica.com',
+    'nhs.uk',
+    'mayoclinic.org',
+    'stackoverflow.com',
+    'github.com',
+    'mozilla.org',
+    'w3schools.com',
+    'medium.com',
+    'reddit.com',
+  ];
+
+  /**
+   * Enhanced multi-source search
+   * Searches DuckDuckGo, Wikipedia, and other sources
+   */
+  async enhancedSearch(query: string): Promise<EnhancedSearchResponse> {
+    console.log('[WebSearch] Enhanced search for:', query);
+
+    try {
+      // Parallel searches from multiple sources
+      const [duckResults, wikiResults] = await Promise.all([
+        this.searchDuckDuckGo(query),
+        this.searchWikipedia(query),
+      ]);
+
+      // Combine and rank results
+      const allResults = this.combineAndRankResults(duckResults, wikiResults);
+
+      // Synthesize information from multiple sources
+      const synthesized = this.synthesizeInformation(allResults, query);
+
+      // Generate related questions
+      const relatedQuestions = this.generateRelatedQuestions(query, allResults);
+
+      // Create main answer from top results
+      const mainAnswer = this.createMainAnswer(query, allResults, synthesized);
+
+      // Generate follow-up suggestions
+      const followUpSuggestions = this.generateFollowUpSuggestions(query, allResults);
+
+      return {
+        query,
+        mainAnswer,
+        sources: (allResults ?? []).slice(0, 5), // Top 5 sources
+        relatedQuestions,
+        synthesizedInfo: synthesized,
+        followUpSuggestions,
+      };
+    } catch (error) {
+      console.error('[WebSearch] Enhanced search error:', error);
+      
+      // Fallback to basic search
+      const basicResults = await this.searchDuckDuckGo(query);
+      return this.createFallbackResponse(query, basicResults);
+    }
+  }
+
+  /**
+   * Search DuckDuckGo (free, no API key)

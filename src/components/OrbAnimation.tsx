@@ -1,5 +1,5 @@
 /**
- * The main animated orb — changes appearance based on assistant state.
+ * The main animated orb ï¿½ changes appearance based on assistant state.
  * Enhanced with multi-layer glows, premium borders, and depth effects.
  */
 import React, { useEffect } from "react";
@@ -31,6 +31,21 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   const ring2 = useSharedValue(0);
   const ring3 = useSharedValue(0);
   const rotate = useSharedValue(0);
+  const pressScale = useSharedValue(1);
+
+  // Task 6.3: Wrap onPress handler with useCallback for reference stability
+  const handlePress = React.useCallback(() => {
+    console.log('[OrbAnimation] onPress fired at', new Date().toISOString(), 'state:', state);
+    console.log('[OrbAnimation] Touch event:', { state, timestamp: Date.now(), size });
+    
+    // Task 6.5: Immediate visual feedback with press scale animation
+    pressScale.value = withSequence(
+      withTiming(0.95, { duration: 100 }),
+      withTiming(1, { duration: 100 })
+    );
+    
+    onPress();
+  }, [onPress, state, size, pressScale]);
 
   useEffect(() => {
     // Skip animation setup if props are invalid
@@ -83,7 +98,8 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
         : state === "speaking"
         ? interpolate(pulse.value, [0, 1], [0.95, 1.08])
         : 1;
-    return { transform: [{ scale }] };
+    // Task 6.5: Add pressScale to core orb transform for immediate visual feedback
+    return { transform: [{ scale: scale * pressScale.value }] };
   });
 
   const glow1Style = useAnimatedStyle(() => {
@@ -175,8 +191,15 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
   };
 
   return (
-    <Pressable onPress={onPress} style={styles.container}>
+    <Pressable 
+      testID="orb-pressable"
+      onPress={handlePress}
+      onPressIn={() => console.log('[OrbAnimation] Touch detected - onPressIn fired')}
+      style={styles.container}
+      hitSlop={{top: 20, bottom: 20, left: 20, right: 20}}
+    >
       {/* Multi-layer glow system */}
+      {/* Task 6.1: Add pointerEvents="none" to all glow layers for touch pass-through */}
       <Animated.View
         style={[
           styles.glow,
@@ -188,6 +211,7 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
           },
           glow3Style,
         ]}
+        pointerEvents="none"
       />
       <Animated.View
         style={[
@@ -200,6 +224,7 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
           },
           glow2Style,
         ]}
+        pointerEvents="none"
       />
       <Animated.View
         style={[
@@ -212,15 +237,17 @@ export function OrbAnimation({ state, onPress, size = 120 }: Props) {
           },
           glow1Style,
         ]}
+        pointerEvents="none"
       />
 
       {/* Pulse rings for listening */}
+      {/* Task 6.4: Wrap rings with pointerEvents="box-none" container */}
       {state === "listening" && (
-        <>
+        <View pointerEvents="box-none">
           <Animated.View style={[ringBase, ring1Style]} />
           <Animated.View style={[ringBase, ring2Style]} />
           <Animated.View style={[ringBase, ring3Style]} />
-        </>
+        </View>
       )}
 
       {/* Core orb with enhanced border and shadows */}
