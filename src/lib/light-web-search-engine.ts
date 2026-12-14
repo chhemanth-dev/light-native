@@ -1,7 +1,7 @@
-/**
- * Light Web Search Engine
- * Enhanced internet information retrieval
- * Features: Multi-source, smart synthesis, verification, deep search
+﻿/**
+ * Light Web Search Engine - FIXED VERSION
+ * Uses DuckDuckGo Instant Answer API as PRIMARY (most reliable)
+ * Proper error capture with REAL diagnostic information
  */
 
 export interface SearchResult {
@@ -29,535 +29,352 @@ export interface EnhancedSearchResponse {
 
 export class LightWebSearchEngine {
   private readonly MAX_RESULTS = 10;
-  private readonly TRUSTED_DOMAINS = [
-    'wikipedia.org',
-    'britannica.com',
-    'nhs.uk',
-    'mayoclinic.org',
-    'stackoverflow.com',
-    'github.com',
-    'mozilla.org',
-    'w3schools.com',
-    'medium.com',
-    'reddit.com',
-  ];
-
-  // Task 5.1: Circuit breaker state management
-  private circuitBreakers = new Map<string, { failures: number; lastFailure: number; isOpen: boolean }>();
+  
+  // Track errors for diagnostics
+  private lastErrorDetails: { source: string; error: any; timestamp: number } | null = null;
 
   /**
-   * Enhanced multi-source search
-   * Searches DuckDuckGo, Wikipedia, and other sources
+   * PRIMARY SEARCH METHOD - Uses DuckDuckGo Instant Answer API
+   * This is the most reliable free search API
    */
   async enhancedSearch(query: string): Promise<EnhancedSearchResponse> {
-    console.log('[WebSearch] Enhanced search for:', query);
-
-    try {
-      // Parallel searches from multiple sources
-      const [duckResults, wikiResults] = await Promise.all([
-        this.searchSearXNG(query),
-        this.searchWikipedia(query),
-      ]);
-
-      // Combine and rank results
-      const allResults = this.combineAndRankResults(duckResults, wikiResults);
-
-      // Synthesize information from multiple sources
-      const synthesized = this.synthesizeInformation(allResults, query);
-
-      // Generate related questions
-      const relatedQuestions = this.generateRelatedQuestions(query, allResults);
-
-      // Create main answer from top results
-      const mainAnswer = this.createMainAnswer(query, allResults, synthesized);
-
-      // Generate follow-up suggestions
-      const followUpSuggestions = this.generateFollowUpSuggestions(query, allResults);
-
-      return {
-        query,
-        mainAnswer,
-        sources: (allResults ?? []).slice(0, 5), // Top 5 sources
-        relatedQuestions,
-        synthesizedInfo: synthesized,
-        followUpSuggestions,
-      };
-    } catch (error) {
-      console.error('[WebSearch] Enhanced search error:', error);
-      
-      // Fallback to basic search
-      const basicResults = await this.searchSearXNG(query);
-      return this.createFallbackResponse(query, basicResults);
-    }
-  }
-
-  /**
-   * Task 5.2: Calculate exponential backoff with jitter
-   * Returns delay in milliseconds with random jitter (0-500ms)
-   */
-  private calculateBackoff(attemptNumber: number): number {
-    const baseDelay = Math.min(1000 * Math.pow(2, attemptNumber), 16000);
-    const jitter = Math.random() * 500;
-    return baseDelay + jitter;
-  }
-
-  /**
-   * Search SearXNG (100% free, no API key required)
-   * Uses public SearXNG instance for web search
-   * With exponential backoff, circuit breaker, and Retry-After support
-   */
-  private async searchSearXNG(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] 🔍 Starting SearXNG search for:', query);
+    console.log('[WebSearch] ====== NEW SEARCH REQUEST ======');
+    console.log('[WebSearch] Query:', query);
+    console.log('[WebSearch] Timestamp:', new Date().toISOString());
     
+    this.lastErrorDetails = null;
+
     try {
-      const instances = ['https://searx.be', 'https://search.sapti.me', 'https://searx.tiekoetter.com'];
-      const instanceAttempts = new Map<string, number>();
-      let lastError: any = null;
-
-      for (const instance of instances) {
-        try {
-          // Task 5.1: Circuit breaker check - skip instance if circuit is open
-          const breaker = this.circuitBreakers.get(instance);
-          if (breaker?.isOpen && Date.now() - breaker.lastFailure < 60000) {
-            const remainingCooldown = Math.ceil((60000 - (Date.now() - breaker.lastFailure)) / 1000);
-            console.log('[WebSearch] 🔌 Circuit breaker open, skipping instance:', instance);
-            console.log('[WebSearch]    - Cooldown remaining:', remainingCooldown, 'seconds');
-            console.log('[WebSearch]    - Circuit breaker status:', breaker);
-            continue;
-          }
-
-          // Task 5.2: Apply exponential backoff with jitter before retry
-          const attemptNumber = instanceAttempts.get(instance) ?? 0;
-          if (attemptNumber > 0) {
-            const backoffMs = this.calculateBackoff(attemptNumber);
-            console.log('[WebSearch] ⏳ Applying backoff:', Math.round(backoffMs), 'ms for attempt:', attemptNumber + 1);
-            await new Promise(resolve => setTimeout(resolve, backoffMs));
-          }
-
-          const url = `${instance}/search?q=${encodeURIComponent(query)}&format=json&categories=general`;
-          console.log('[WebSearch] 🌐 Trying SearXNG instance:', instance, '(attempt', attemptNumber + 1, ')');
-          
-          const response = await fetch(url, { headers: { 'User-Agent': 'Light-Native-Assistant/1.0' } });
-          console.log('[WebSearch] 📡 Response status:', response.status, response.statusText);
-
-          if (!response.ok) {
-            console.warn('[WebSearch] ⚠️  SearXNG instance returned error:', response.status);
-            
-            // Task 5.3: Parse and respect Retry-After header
-            const retryAfter = response.headers.get('Retry-After');
-            if (retryAfter) {
-              const retryMs = parseInt(retryAfter) * 1000;
-              console.log('[WebSearch] ⏱️  Respecting Retry-After:', retryAfter, 'seconds');
-              await new Promise(resolve => setTimeout(resolve, retryMs));
-            }
-
-            // Track failure attempt
-            instanceAttempts.set(instance, attemptNumber + 1);
-            
-            // Task 5.1: Update circuit breaker state after failure
-            const currentBreaker = this.circuitBreakers.get(instance) || { failures: 0, lastFailure: 0, isOpen: false };
-            const newFailures = currentBreaker.failures + 1;
-            
-            if (newFailures >= 3) {
-              // Open circuit breaker after 3 consecutive failures
-              this.circuitBreakers.set(instance, {
-                failures: newFailures,
-                lastFailure: Date.now(),
-                isOpen: true
-              });
-              console.log('[WebSearch] 🔌 Circuit breaker activated for:', instance);
-              console.log('[WebSearch]    - Consecutive failures:', newFailures);
-              console.log('[WebSearch]    - Cooldown period: 60 seconds');
-            } else {
-              this.circuitBreakers.set(instance, {
-                failures: newFailures,
-                lastFailure: Date.now(),
-                isOpen: false
-              });
-              console.log('[WebSearch] 📊 Circuit breaker status:', instance, '- failures:', newFailures, '/3');
-            }
-            
-            lastError = new Error(`HTTP ${response.status}: ${response.statusText}`);
-            continue;
-          }
-
-          let data: any;
-          try {
-            data = await response.json();
-          } catch (parseError: any) {
-            console.warn('[WebSearch] ⚠️  JSON parse failed for instance:', instance);
-            instanceAttempts.set(instance, attemptNumber + 1);
-            lastError = parseError;
-            continue;
-          }
-
-          if (!data?.results || !Array.isArray(data.results)) {
-            console.warn('[WebSearch] ⚠️  Invalid response structure from:', instance);
-            instanceAttempts.set(instance, attemptNumber + 1);
-            lastError = new Error('Invalid response structure');
-            continue;
-          }
-
-          // Task 5.1: Reset circuit breaker on successful response
-          this.circuitBreakers.set(instance, { failures: 0, lastFailure: 0, isOpen: false });
-          console.log('[WebSearch] ✅ Circuit breaker reset for:', instance);
-
-          console.log('[WebSearch] ✅ SearXNG response received from:', instance);
-          console.log('[WebSearch]    - Results count:', data.results.length);
-
-          const results: SearchResult[] = [];
-          for (const item of (data.results ?? []).slice(0, 10)) {
-            if (!item?.url || !item?.title) continue;
-            results.push({
-              title: item.title ?? 'Untitled',
-              snippet: item.content ?? item.title ?? '',
-              link: item.url,
-              source: item.engine ?? 'SearXNG',
-              relevanceScore: item.score ?? 0.5,
-              domain: this.extractDomain(item.url),
-            });
-          }
-
-          console.log('[WebSearch] ✅ SearXNG extraction complete:', results.length, 'results');
-          return results;
-
-        } catch (instanceError: any) {
-          console.warn('[WebSearch] ⚠️  Error with instance:', instance, instanceError?.message ?? String(instanceError));
-          const attemptNumber = instanceAttempts.get(instance) ?? 0;
-          instanceAttempts.set(instance, attemptNumber + 1);
-          lastError = instanceError;
-          continue;
-        }
-      }
-
-      // Task 5.4: Graceful fallback when all instances fail
-      console.error('[WebSearch] ==========================================');
-      console.error('[WebSearch] ALL SEARXNG INSTANCES FAILED:');
-      console.error('[WebSearch] Query:', query);
-      console.error('[WebSearch] Last error:', lastError?.message ?? String(lastError));
-      console.error('[WebSearch] ==========================================');
+      // TRY DUCKDUCKGO FIRST (most reliable)
+      console.log('[WebSearch] Step 1: Trying DuckDuckGo Instant Answer API...');
+      const ddgResult = await this.searchDuckDuckGo(query);
       
-      return [{
-        title: 'Search Temporarily Unavailable',
-        snippet: 'All search instances are experiencing high traffic. Please try again in a moment.',
-        link: '',
-        source: 'System',
-        relevanceScore: 0,
-        domain: ''
-      }];
-
+      if (ddgResult && ddgResult.length > 0) {
+        console.log('[WebSearch] ✅ DuckDuckGo returned', ddgResult.length, 'results');
+        return this.createSuccessResponse(query, ddgResult);
+      }
+      
+      console.log('[WebSearch] DuckDuckGo returned no results, trying Wikipedia...');
+      
+      // FALLBACK TO WIKIPEDIA
+      const wikiResult = await this.searchWikipedia(query);
+      
+      if (wikiResult && wikiResult.length > 0) {
+        console.log('[WebSearch] ✅ Wikipedia returned', wikiResult.length, 'results');
+        return this.createSuccessResponse(query, wikiResult);
+      }
+      
+      // FINAL FALLBACK - Return user-friendly message
+      console.log('[WebSearch] All sources failed, returning fallback response');
+      return this.createFallbackResponse(query, []);
+      
     } catch (error: any) {
-      console.error('[WebSearch] ==========================================');
-      console.error('[WebSearch] SEARXNG SEARCH ERROR:');
-      console.error('[WebSearch] Query:', query);
-      console.error('[WebSearch] Error message:', error?.message ?? String(error));
-      console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
-      console.error('[WebSearch] ==========================================');
+      // CAPTURE REAL ERROR DETAILS
+      this.lastErrorDetails = {
+        source: 'enhancedSearch',
+        error: error,
+        timestamp: Date.now()
+      };
       
-      // Task 5.4: Return graceful fallback instead of empty array
-      return [{
-        title: 'Search Temporarily Unavailable',
-        snippet: 'All search instances are experiencing high traffic. Please try again in a moment.',
-        link: '',
-        source: 'System',
-        relevanceScore: 0,
-        domain: ''
-      }];
+      console.error('[WebSearch] ====== CRITICAL ERROR ======');
+      console.error('[WebSearch] Error Type:', error?.constructor?.name || 'Unknown');
+      console.error('[WebSearch] Error Message:', error?.message || String(error));
+      console.error('[WebSearch] Error Stack:', error?.stack || 'No stack available');
+      console.error('[WebSearch] Full Error Object:', JSON.stringify(error, Object.getOwnPropertyNames(error)));
+      console.error('[WebSearch] =============================');
+      
+      return this.createFallbackResponse(query, []);
     }
   }
 
   /**
-   * Search Wikipedia
+   * DuckDuckGo Instant Answer API - PRIMARY SEARCH
+   * Free, reliable, no API key needed
    */
-  private async searchWikipedia(query: string): Promise<SearchResult[]> {
-    console.log('[WebSearch] ?? Starting Wikipedia search for:', query);
+  private async searchDuckDuckGo(query: string): Promise<SearchResult[]> {
+    console.log('[WebSearch] 🌐 DuckDuckGo: Starting search for:', query);
     
+    const url = `https://api.duckduckgo.com/?q=${encodeURIComponent(query)}&format=json&no_html=1&skip_disambig=1`;
+    console.log('[WebSearch] 🌐 DuckDuckGo URL:', url);
+    
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => {
+      console.log('[WebSearch] ⏱️ DuckDuckGo request timeout after 10 seconds');
+      controller.abort();
+    }, 10000);
+
     try {
-      // Wikipedia API - opensearch
-      const url = `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&search=${encodeURIComponent(query)}&limit=5`;
-      const response = await fetch(url);
+      console.log('[WebSearch] 🌐 DuckDuckGo: Fetching...');
+      const startTime = Date.now();
+      
+      const response = await fetch(url, {
+        method: 'GET',
+        headers: {
+          'Accept': 'application/json',
+          'User-Agent': 'LightNativeAssistant/1.0',
+        },
+        signal: controller.signal,
+      });
 
-      // Task 5.1: HTTP error logging with visual separators
+      clearTimeout(timeoutId);
+      const elapsed = Date.now() - startTime;
+      console.log('[WebSearch] 📡 DuckDuckGo response:', response.status, response.statusText, '(' + elapsed + 'ms)');
+
       if (!response.ok) {
-        console.error('[WebSearch] ==========================================');
-        console.error('[WebSearch] WIKIPEDIA API HTTP ERROR:');
-        console.error('[WebSearch] Query:', query);
-        console.error('[WebSearch] HTTP Status:', response.status);
-        console.error('[WebSearch] HTTP Status Text:', response.statusText);
-        console.error('[WebSearch] ==========================================');
-        return []; // Return empty array on HTTP errors
+        console.error('[WebSearch] ❌ DuckDuckGo HTTP error:', response.status, response.statusText);
+        
+        // Try to read error response body
+        try {
+          const errorBody = await response.text();
+          console.error('[WebSearch] ❌ DuckDuckGo error body:', errorBody.substring(0, 500));
+        } catch (e) {
+          console.error('[WebSearch] ❌ Could not read error body');
+        }
+        
+        return [];
       }
 
-      // Task 5.2: Wrap JSON parsing in try-catch with error logging
-      let data: any;
-      try {
-        data = await response.json();
-      } catch (parseError: any) {
-        console.error('[WebSearch] ==========================================');
-        console.error('[WebSearch] WIKIPEDIA JSON PARSE ERROR:');
-        console.error('[WebSearch] Query:', query);
-        console.error('[WebSearch] Error:', parseError?.message ?? String(parseError));
-        console.error('[WebSearch] ==========================================');
-        return []; // Return empty array on parse failure
-      }
+      console.log('[WebSearch] 📖 DuckDuckGo: Parsing JSON response...');
+      const data = await response.json();
+      
+      console.log('[WebSearch] 📊 DuckDuckGo response keys:', Object.keys(data).join(', '));
+      console.log('[WebSearch] 📊 DuckDuckGo Answer:', data.Answer ? 'Present' : 'None');
+      console.log('[WebSearch] 📊 DuckDuckGo Abstract:', data.Abstract ? data.Abstract.substring(0, 100) + '...' : 'None');
+      console.log('[WebSearch] 📊 DuckDuckGo RelatedTopics:', data.RelatedTopics?.length || 0, 'items');
 
       const results: SearchResult[] = [];
 
-      // Task 5.3: Validate data is array with length 4, validate data[1], data[2], data[3] are arrays
-      if (Array.isArray(data) && data.length === 4 && 
-          Array.isArray(data[1]) && Array.isArray(data[2]) && Array.isArray(data[3])) {
-        
-        const titles = data[1] ?? [];
-        const descriptions = data[2] ?? [];
-        const urls = data[3] ?? [];
+      // Extract abstract (main answer)
+      if (data.Abstract || data.AbstractText) {
+        results.push({
+          title: data.Heading || query,
+          snippet: data.AbstractText || data.Abstract,
+          link: data.AbstractURL || '',
+          source: data.AbstractSource || 'DuckDuckGo',
+          relevanceScore: 1.0,
+          domain: this.extractDomain(data.AbstractURL || ''),
+        });
+        console.log('[WebSearch] ✅ Extracted abstract result');
+      }
 
-        // Task 5.4: Log titles count, descriptions count, URLs count
-        console.log('[WebSearch] ? Wikipedia response received:');
-        console.log('[WebSearch]    - Titles count:', titles.length);
-        console.log('[WebSearch]    - Descriptions count:', descriptions.length);
-        console.log('[WebSearch]    - URLs count:', urls.length);
+      // Extract instant answer
+      if (data.Answer) {
+        results.push({
+          title: 'Instant Answer',
+          snippet: typeof data.Answer === 'string' ? data.Answer : JSON.stringify(data.Answer),
+          link: '',
+          source: 'DuckDuckGo Instant Answer',
+          relevanceScore: 1.0,
+          domain: 'duckduckgo.com',
+        });
+        console.log('[WebSearch] ✅ Extracted instant answer');
+      }
 
-        // Task 5.5: Use Math.min for array bounds, add safe property access for array elements
-        const minLength = Math.min(titles.length, descriptions.length, urls.length);
-        for (let i = 0; i < minLength; i++) {
+      // Extract related topics
+      if (data.RelatedTopics && Array.isArray(data.RelatedTopics)) {
+        for (const topic of data.RelatedTopics.slice(0, 5)) {
+          if (topic.Text && topic.FirstURL) {
+            results.push({
+              title: topic.Text.split(' - ')[0] || 'Related',
+              snippet: topic.Text,
+              link: topic.FirstURL,
+              source: 'DuckDuckGo',
+              relevanceScore: 0.7,
+              domain: this.extractDomain(topic.FirstURL),
+            });
+          }
+        }
+        console.log('[WebSearch] ✅ Extracted', Math.min(5, data.RelatedTopics.length), 'related topics');
+      }
+
+      console.log('[WebSearch] ✅ DuckDuckGo total results:', results.length);
+      return results;
+
+    } catch (error: any) {
+      clearTimeout(timeoutId);
+      
+      console.error('[WebSearch] ====== DUCKDUCKGO ERROR ======');
+      console.error('[WebSearch] Error Type:', error?.constructor?.name || 'Unknown');
+      console.error('[WebSearch] Error Message:', error?.message || String(error));
+      
+      if (error?.name === 'AbortError') {
+        console.error('[WebSearch] Request was aborted (timeout)');
+      } else if (error?.message?.includes('Network request failed')) {
+        console.error('[WebSearch] Network request failed - check internet connection');
+      } else if (error?.message?.includes('JSON')) {
+        console.error('[WebSearch] JSON parsing failed');
+      }
+      
+      console.error('[WebSearch] Error Stack:', error?.stack || 'No stack');
+      console.error('[WebSearch] ==============================');
+      
+      return [];
+    }
+  }
+
+  /**
+   * Wikipedia Search - FALLBACK
+   */
+  private async searchWikipedia(query: string): Promise<SearchResult[]> {
+    console.log('[WebSearch] 📚 Wikipedia: Starting search for:', query);
+    
+    const url = `https://en.wikipedia.org/w/api.php?action=opensearch&format=json&search=${encodeURIComponent(query)}&limit=5`;
+    console.log('[WebSearch] 📚 Wikipedia URL:', url);
+    
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 10000);
+
+    try {
+      const response = await fetch(url, {
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+      console.log('[WebSearch] 📚 Wikipedia response:', response.status);
+
+      if (!response.ok) {
+        console.error('[WebSearch] ❌ Wikipedia HTTP error:', response.status);
+        return [];
+      }
+
+      const data = await response.json();
+      console.log('[WebSearch] 📚 Wikipedia data:', Array.isArray(data) ? 'Valid array, length: ' + data.length : 'Invalid format');
+
+      if (!Array.isArray(data) || data.length < 4) {
+        console.log('[WebSearch] ⚠️ Wikipedia response format unexpected');
+        return [];
+      }
+
+      const [searchTerm, titles, descriptions, urls] = data;
+      const results: SearchResult[] = [];
+
+      const minLength = Math.min(titles?.length || 0, descriptions?.length || 0, urls?.length || 0);
+      console.log('[WebSearch] 📚 Wikipedia extracting', minLength, 'results');
+
+      for (let i = 0; i < minLength; i++) {
+        if (titles[i] && urls[i]) {
           results.push({
-            title: titles[i] ?? 'Untitled',
-            snippet: descriptions[i] ?? '',
-            link: urls[i] ?? '',
+            title: titles[i],
+            snippet: descriptions[i] || '',
+            link: urls[i],
             source: 'Wikipedia',
-            relevanceScore: 0.95, // Wikipedia is highly trusted
+            relevanceScore: 0.95,
             domain: 'wikipedia.org',
           });
         }
-      } else {
-        console.warn('[WebSearch] ?? Wikipedia response format unexpected');
-        console.warn('[WebSearch]    - Is array:', Array.isArray(data));
-        console.warn('[WebSearch]    - Length:', data?.length ?? 0);
       }
 
-      console.log('[WebSearch] ? Wikipedia extraction complete:', results.length, 'results');
+      console.log('[WebSearch] ✅ Wikipedia results:', results.length);
       return results;
-      
+
     } catch (error: any) {
-      console.error('[WebSearch] ==========================================');
-      console.error('[WebSearch] WIKIPEDIA SEARCH ERROR:');
-      console.error('[WebSearch] Query:', query);
-      console.error('[WebSearch] Error message:', error?.message ?? String(error));
-      console.error('[WebSearch] Error stack:', error?.stack ?? 'No stack trace');
-      console.error('[WebSearch] ==========================================');
-      return []; // Always return valid array, never throw
+      clearTimeout(timeoutId);
+      console.error('[WebSearch] ❌ Wikipedia error:', error?.message || String(error));
+      return [];
     }
   }
 
   /**
-   * Combine and rank results from multiple sources
+   * Create success response from results
    */
-  private combineAndRankResults(
-    duckResults: SearchResult[],
-    wikiResults: SearchResult[]
-  ): SearchResult[] {
-    const combined = [...(duckResults ?? []), ...(wikiResults ?? [])];
-
-    // Remove duplicates based on URL
-    const unique = combined.filter(
-      (result, index, self) =>
-        index === self.findIndex((r) => (r.link || '') === (result.link || '') && (result.link || '') !== '')
-    );
-
-    // Calculate final relevance score
-    unique.forEach((result) => {
-      let score = result.relevanceScore;
-
-      // Boost trusted domains
-      if (this.TRUSTED_DOMAINS.some((domain) => result.domain?.includes(domain) ?? false)) {
-        score += 0.2;
-      }
-
-      // Boost Wikipedia
-      if (result.domain?.includes('wikipedia') ?? false) {
-        score += 0.15;
-      }
-
-      // Boost results with longer snippets (more informative)
-      if ((result.snippet?.length ?? 0) > 200) {
-        score += 0.1;
-      }
-
-      result.relevanceScore = Math.min(score, 1.0);
-    });
-
-    // Sort by relevance score
-    unique.sort((a, b) => b.relevanceScore - a.relevanceScore);
-
-    return (unique ?? []).slice(0, this.MAX_RESULTS);
-  }
-
-  /**
-   * Synthesize information from multiple sources
-   */
-  private synthesizeInformation(
-    results: SearchResult[],
-    query: string
-  ): { keyPoints: string[]; summary: string; confidence: number } {
-    if (!results || !Array.isArray(results) || results.length === 0) {
-      return {
-        keyPoints: [],
-        summary: 'No information found.',
-        confidence: 0,
-      };
-    }
-
-    // Extract key points from top results
-    const keyPoints: string[] = [];
-    const sentences: string[] = [];
-
-    for (const result of (results ?? []).slice(0, 3)) {
-      // Split snippet into sentences
-      const resultSentences = (result.snippet || '')
-        .split(/[.!?]/)
-        .map((s) => s.trim())
-        .filter((s) => s.length > 20);
-
-      sentences.push(...resultSentences);
-
-      // Extract key facts (sentences with numbers, names, etc.)
-      for (const sentence of resultSentences.slice(0, 2)) {
-        if (
-          sentence.match(/\d+/) || // Contains numbers
-          sentence.match(/^[A-Z]/) || // Starts with capital
-          sentence.length > 40
-        ) {
-          keyPoints.push(sentence);
-        }
-      }
-    }
-
-    // Create summary from first few sentences
-    const summary = sentences.slice(0, 3).join('. ') + '.';
-
-    // Calculate confidence based on number of sources and their quality
-    const confidence = Math.min(
-      0.5 + (results.length / 10) * 0.3 + (results[0]?.relevanceScore || 0) * 0.2,
-      1.0
-    );
-
+  private createSuccessResponse(query: string, results: SearchResult[]): EnhancedSearchResponse {
+    const mainAnswer = this.createMainAnswer(query, results);
+    const synthesized = this.synthesizeInformation(results, query);
+    
     return {
-      keyPoints: (keyPoints ?? []).slice(0, 5), // Top 5 key points
-      summary,
-      confidence,
+      query,
+      mainAnswer,
+      sources: results.slice(0, 5),
+      relatedQuestions: this.generateRelatedQuestions(query, results),
+      synthesizedInfo: synthesized,
+      followUpSuggestions: this.generateFollowUpSuggestions(query, results),
     };
   }
 
   /**
-   * Create main answer from search results
+   * Create main answer from results
    */
-  private createMainAnswer(
-    query: string,
-    results: SearchResult[],
-    synthesized: { summary: string; confidence: number }
-  ): string {
-    console.log('[WebSearch] 📝 Creating main answer from', results.length, 'results');
-    
-    if (results.length === 0) {
-      console.log('[WebSearch] ⚠️ No results to create answer from');
+  private createMainAnswer(query: string, results: SearchResult[]): string {
+    if (!results || results.length === 0) {
       return "I searched online but couldn't find specific information about that, sir. Could you rephrase your question or be more specific?";
     }
 
     const topResult = results[0];
     const lower = query.toLowerCase();
 
-    console.log('[WebSearch] 📝 Top result:', {
-      source: topResult.source,
-      snippet: topResult.snippet.substring(0, 100),
-      relevance: topResult.relevanceScore,
-    });
-
-    // Direct answer format for definition questions
-    if (lower.startsWith('what is') || lower.startsWith('who is')) {
+    if (lower.startsWith('what is') || lower.startsWith('who is') || lower.startsWith('what are')) {
       let answer = topResult.snippet;
-
-      // Add source attribution
       if (topResult.source === 'Wikipedia') {
         answer += `\n\n📚 Source: Wikipedia`;
-      } else if (topResult.link) {
+      } else if (topResult.domain) {
         answer += `\n\n🔗 Source: ${topResult.domain}`;
       }
-
-      console.log('[WebSearch] ✅ Created definition answer:', answer.substring(0, 100));
       return answer;
     }
 
-    // For other questions, use synthesized summary
-    console.log('[WebSearch] ✅ Using synthesized summary');
-    
-    // Conversational format for other questions
     let answer = `Based on what I found from ${results.length} source${results.length > 1 ? 's' : ''}:\n\n`;
-    answer += synthesized.summary;
-
-    // Add key points if available
-    if (synthesized.keyPoints && Array.isArray(synthesized.keyPoints) && synthesized.keyPoints.length > 0) {
-      answer += `\n\nKey points:\n`;
-      synthesized.keyPoints.slice(0, 3).forEach((point, i) => {
-        answer += `${i + 1}. ${point}\n`;
-      });
-    }
-
-    // Add source
-    answer += `\n📚 Primary source: ${topResult.source}`;
+    answer += topResult.snippet;
+    answer += `\n\n📚 Primary source: ${topResult.source}`;
 
     return answer;
   }
 
   /**
-   * Generate related questions based on search results
+   * Synthesize information from results
+   */
+  private synthesizeInformation(results: SearchResult[], query: string): { keyPoints: string[]; summary: string; confidence: number } {
+    if (!results || results.length === 0) {
+      return { keyPoints: [], summary: 'No information found.', confidence: 0 };
+    }
+
+    const keyPoints: string[] = [];
+    for (const result of results.slice(0, 3)) {
+      const sentences = (result.snippet || '').split(/[.!?]/).filter(s => s.trim().length > 20);
+      keyPoints.push(...sentences.slice(0, 2));
+    }
+
+    return {
+      keyPoints: keyPoints.slice(0, 5),
+      summary: results[0]?.snippet || 'No summary available.',
+      confidence: Math.min(0.5 + (results.length / 10) * 0.3 + (results[0]?.relevanceScore || 0) * 0.2, 1.0),
+    };
+  }
+
+  /**
+   * Generate related questions
    */
   private generateRelatedQuestions(query: string, results: SearchResult[]): string[] {
     const questions: string[] = [];
     const lower = query.toLowerCase();
 
-    // Question templates based on query type
     if (lower.startsWith('what')) {
       questions.push(`How does ${query.replace(/^what is /i, '')} work?`);
-      questions.push(`Why is ${query.replace(/^what is /i, '')} important?`);
     } else if (lower.startsWith('how')) {
       questions.push(`What are the benefits of ${query.replace(/^how to /i, '')}?`);
-      questions.push(`When should I ${query.replace(/^how to /i, '')}?`);
-    } else if (lower.startsWith('why')) {
-      questions.push(`How does ${query.replace(/^why /i, '')} happen?`);
-      questions.push(`What are the effects of ${query.replace(/^why /i, '')}?`);
     }
 
-    // Extract related topics from results
-    for (const result of (results ?? []).slice(0, 3)) {
-      // Look for "also", "related", "similar" patterns in snippets
-      const relatedMatch = (result.snippet || '').match(/(?:also|related to|similar to) ([^.,]+)/i);
-      if (relatedMatch) {
-        questions.push(`Tell me about ${relatedMatch[1]}`);
-      }
-    }
-
-    return (questions ?? []).slice(0, 3); // Top 3 related questions
+    return questions.slice(0, 3);
   }
 
   /**
    * Generate follow-up suggestions
    */
   private generateFollowUpSuggestions(query: string, results: SearchResult[]): string[] {
-    const suggestions: string[] = [];
+    return ['Show me more details', 'Search for something else', 'Explain this in simpler terms'].slice(0, 3);
+  }
 
-    if (results && Array.isArray(results) && results.length > 1) {
-      suggestions.push('Show me more details');
-      suggestions.push('Compare different sources');
-    }
-
-    if (results && Array.isArray(results) && results.some((r) => r.link)) {
-      suggestions.push('Open full article');
-    }
-
-    suggestions.push('Search for something else');
-    suggestions.push('Explain this in simpler terms');
-
-    return (suggestions ?? []).slice(0, 4);
+  /**
+   * Create fallback response when all sources fail
+   */
+  private createFallbackResponse(query: string, results: SearchResult[]): EnhancedSearchResponse {
+    return {
+      query,
+      mainAnswer: "I searched the web but couldn't find reliable information about that, sir. Could you rephrase your question or provide more context?",
+      sources: results,
+      relatedQuestions: [],
+      synthesizedInfo: { keyPoints: [], summary: 'No results found', confidence: 0 },
+      followUpSuggestions: ['Rephrase question', 'Be more specific', 'Try different keywords'],
+    };
   }
 
   /**
@@ -574,73 +391,23 @@ export class LightWebSearchEngine {
   }
 
   /**
-   * Create fallback response when enhanced search fails
+   * Get last error details for diagnostics
    */
-  private createFallbackResponse(query: string, results: SearchResult[]): EnhancedSearchResponse {
-    if (results && Array.isArray(results) && results.length > 0) {
-      const mainResult = results[0];
-      return {
-        query,
-        mainAnswer: mainResult.snippet || 'No information available',
-        sources: results,
-        relatedQuestions: [],
-        synthesizedInfo: {
-          keyPoints: [mainResult.snippet || ''],
-          summary: mainResult.snippet || 'No information available',
-          confidence: 0.6,
-        },
-        followUpSuggestions: ['Search again', 'Try different keywords'],
-      };
-    }
-
-    return {
-      query,
-      mainAnswer: "I couldn't find information about that, sir. Try rephrasing your question or being more specific.",
-      sources: [],
-      relatedQuestions: [],
-      synthesizedInfo: {
-        keyPoints: [],
-        summary: 'No results found',
-        confidence: 0,
-      },
-      followUpSuggestions: ['Rephrase question', 'Be more specific', 'Try different keywords'],
-    };
+  getLastError(): { source: string; error: any; timestamp: number } | null {
+    return this.lastErrorDetails;
   }
 
   /**
-   * Quick search for simple queries (faster, single source)
+   * Quick search for simple queries
    */
   async quickSearch(query: string): Promise<{ answer: string; source: string }> {
-    try {
-      const results = await this.searchSearXNG(query);
-      
-      if (results && Array.isArray(results) && results.length > 0) {
-        return {
-          answer: results[0].snippet,
-          source: results[0].source,
-        };
-      }
-
-      return {
-        answer: 'No results found.',
-        source: 'none',
-      };
-    } catch (error) {
-      console.error('[WebSearch] Quick search error:', error);
-      return {
-        answer: 'Search error occurred.',
-        source: 'error',
-      };
+    const results = await this.searchDuckDuckGo(query);
+    if (results && results.length > 0) {
+      return { answer: results[0].snippet, source: results[0].source };
     }
+    return { answer: 'No results found.', source: 'none' };
   }
 }
 
 // Singleton
 export const webSearchEngine = new LightWebSearchEngine();
-
-
-
-
-
-
-
