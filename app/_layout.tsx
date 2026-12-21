@@ -1,5 +1,5 @@
 ﻿/**
- * Root Layout - COMPLETE REWRITE WITH GENESIS PRIME ANIMATION
+ * Root Layout - COMPLETE REWRITE WITH Light Core ANIMATION
  * Fixed ALL crash sources + Epic mech animation + Better error handling
  */
 import { useEffect, useState } from "react";
@@ -22,7 +22,7 @@ export default function RootLayout() {
     // Start initialization in background while splash plays
     (async () => {
       try {
-        console.log('[RootLayout] 🤖 Genesis Prime initializing...');
+        console.log('[RootLayout] 🤖 Light Core initializing...');
         
         let setup = false;
         try {
@@ -140,13 +140,13 @@ export default function RootLayout() {
     );
   }
 
-  // GENESIS PRIME ANIMATION - Always shows first!
+  // Light Core ANIMATION - Always shows first!
   if (showSplash) {
     return (
       <GestureHandlerRootView style={styles.root}>
         <SplashAnimation 
           onComplete={() => {
-            console.log('[RootLayout] 🤖 Genesis Prime animation complete!');
+            console.log('[RootLayout] 🤖 Light Core animation complete!');
             setShowSplash(false);
           }} 
         />

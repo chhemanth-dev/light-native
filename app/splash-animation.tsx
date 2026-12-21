@@ -1,4 +1,4 @@
-/**
+﻿/**
  * Enhanced Light Core Animation - Spectacular startup
  * Features: Particle system, energy pulses, layered glows, light rays
  */
@@ -235,7 +235,7 @@ export default function SplashAnimation({ onComplete }: SplashAnimationProps) {
 
         {/* Text content */}
         <View style={styles.textContainer}>
-          <Text style={styles.title}>GENESIS PRIME</Text>
+          <Text style={styles.title}>LIGHT CORE SYSTEM</Text>
           <Text style={styles.subtitle}>LIGHT CORE SYSTEM</Text>
           <Animated.View style={[styles.statusContainer, { opacity: corePulse }]}>
             <View style={styles.statusDot} />
