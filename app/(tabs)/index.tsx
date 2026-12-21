@@ -1,5 +1,5 @@
-/**
- * Main screen — the orb, wake-word trigger, conversation display, draft reply sheet.
+﻿/**
+ * Main screen â€” the orb, wake-word trigger, conversation display, draft reply sheet.
  */
 import React, { useEffect, useRef, useState } from "react";
 import {
@@ -12,8 +12,8 @@ import { useAssistant } from "../../src/hooks/useAssistant";
 import { useWakeWord } from "../../src/hooks/useWakeWord";
 import { useNotificationListener } from "../../src/hooks/useNotifications";
 import { useAppStore } from "../../src/store/appStore";
-import { OrbAnimation } from "../../src/components/OrbAnimation";
-import { OrbErrorBoundary } from "../../src/components/OrbErrorBoundary";
+import { VoiceUI } from '../../src/components/VoiceUI';
+
 import { TranscriptBubble } from "../../src/components/TranscriptBubble";
 import { AssistantStatusBar } from "../../src/components/StatusBar";
 import { DraftReplySheet } from "../../src/components/DraftReplySheet";
@@ -37,9 +37,9 @@ async function safeLogError(
     errorLoggerLoadAttempted = true;
     try {
       errorLoggerModule = await import("../../src/lib/error-logger");
-      console.log("[SafeLogger] ✅ Error logger module loaded successfully");
+      console.log("[SafeLogger] âœ… Error logger module loaded successfully");
     } catch (loadError) {
-      console.error("[SafeLogger] ⚠️ Failed to load error-logger module:", loadError);
+      console.error("[SafeLogger] âš ï¸ Failed to load error-logger module:", loadError);
       console.error("[SafeLogger] Will use console fallback for error logging");
       errorLoggerModule = null;
     }
@@ -157,11 +157,11 @@ export default function HomeScreen() {
   useWakeWord(async () => {
     // Only activate if idle (prevent conflict with orb/ongoing sessions)
     if (assistantState !== 'idle') {
-      console.log("[HomeScreen] 🎤 'Hey Light' detected but assistant busy, ignoring");
+      console.log("[HomeScreen] ðŸŽ¤ 'Hey Light' detected but assistant busy, ignoring");
       return;
     }
     
-    console.log("[HomeScreen] 🎤 'Hey Light' detected! Starting session...");
+    console.log("[HomeScreen] ðŸŽ¤ 'Hey Light' detected! Starting session...");
     try {
       await beginSession();
       await startListening();
@@ -301,7 +301,7 @@ export default function HomeScreen() {
         const success = await floatingAssistant.start();
         setFloatingActive(success);
         if (success) {
-          console.log("[HomeScreen] ✅ Floating assistant started! You can now use Light from ANY app!");
+          console.log("[HomeScreen] âœ… Floating assistant started! You can now use Light from ANY app!");
         }
       }
     } catch (e) {
@@ -352,7 +352,7 @@ export default function HomeScreen() {
                 onPress={async () => { await beginSession(); setTimeout(startListening, 200); }}
               >
                 <Text style={styles.unreadChipText}>
-                  📩 {unreadCount} unread message{unreadCount > 1 ? "s" : ""} — tap to read aloud
+                  ðŸ“© {unreadCount} unread message{unreadCount > 1 ? "s" : ""} â€” tap to read aloud
                 </Text>
               </Pressable>
             )}
@@ -365,13 +365,13 @@ export default function HomeScreen() {
       {errorMessage && (
         <View style={styles.errorContainer}>
           <View style={styles.errorHeader}>
-            <Text style={styles.errorIcon}>⚠️</Text>
+            <Text style={styles.errorIcon}>âš ï¸</Text>
             <Text style={styles.errorTitle}>{errorMessage}</Text>
             <Pressable 
               style={styles.errorClose}
               onPress={() => { setErrorMessage(null); setErrorDetails(null); }}
             >
-              <Text style={styles.errorCloseText}>✕</Text>
+              <Text style={styles.errorCloseText}>âœ•</Text>
             </Pressable>
           </View>
           {errorDetails && (
@@ -395,18 +395,7 @@ export default function HomeScreen() {
       )}
 
       {/* Orb */}
-      <View style={styles.orbArea}>
-        <OrbErrorBoundary>
-          <OrbAnimation state={assistantState} onPress={handleOrbPress} size={140} />
-        </OrbErrorBoundary>
-        <Text style={styles.orbHint}>
-          {assistantState === "idle"      ? (micGranted ? "tap to speak" : "tap to allow mic")
-          : assistantState === "listening" ? "listening..."
-          : assistantState === "thinking"  ? "thinking..."
-          : assistantState === "speaking"  ? "tap to stop"
-          : "tap to retry"}
-        </Text>
-      </View>
+      <VoiceUI state={assistantState} onPress={handleOrbPress} errorMessage={errorDetails || undefined} />
 
       {/* TYPE INSTEAD button - for broken mic */}
       {assistantState === "idle" && !showTextInput && (
@@ -414,7 +403,7 @@ export default function HomeScreen() {
           style={[styles.endBtn, { backgroundColor: "#0A1F1F", borderColor: "#0891B2", marginBottom: 8 }]} 
           onPress={() => setShowTextInput(true)}
         >
-          <Text style={[styles.endBtnText, { color: "#67E8F9" }]}>⌨️ Type Instead (Mic Broken?)</Text>
+          <Text style={[styles.endBtnText, { color: "#67E8F9" }]}>âŒ¨ï¸ Type Instead (Mic Broken?)</Text>
         </Pressable>
       )}
       
@@ -433,7 +422,7 @@ export default function HomeScreen() {
             styles.endBtnText, 
             { color: floatingActive ? "#86EFAC" : "#C4B5FD" }
           ]}>
-            {floatingActive ? "✅ Floating Assistant Active" : "🚀 Enable Floating Assistant"}
+            {floatingActive ? "âœ… Floating Assistant Active" : "ðŸš€ Enable Floating Assistant"}
           </Text>
           {floatingActive && (
             <Text style={[styles.endBtnText, { color: "#86EFAC", fontSize: 10, marginTop: 4, opacity: 0.7 }]}>
@@ -468,7 +457,7 @@ export default function HomeScreen() {
             style={styles.cancelBtn} 
             onPress={() => { setShowTextInput(false); setTextInput(""); }}
           >
-            <Text style={styles.cancelBtnText}>✕</Text>
+            <Text style={styles.cancelBtnText}>âœ•</Text>
           </Pressable>
         </View>
       )}
@@ -478,7 +467,7 @@ export default function HomeScreen() {
         style={[styles.endBtn, { backgroundColor: "#0A1F0A", borderColor: "#22C55E", marginBottom: 8 }]} 
         onPress={testDirectInput}
       >
-        <Text style={[styles.endBtnText, { color: "#86EFAC" }]}>🧪 TEST: What time is it?</Text>
+        <Text style={[styles.endBtnText, { color: "#86EFAC" }]}>ðŸ§ª TEST: What time is it?</Text>
       </Pressable>
 
       {/* End session */}
@@ -526,8 +515,8 @@ const styles = StyleSheet.create({
     borderWidth: 1, borderColor: "#1D4ED8", marginTop: 8,
   },
   unreadChipText: { color: "#93C5FD", fontSize: 13, textAlign: "center" },
-  orbArea:   { alignItems: "center", paddingVertical: 24, gap: 8 },
-  orbHint:   { color: "#334155", fontSize: 11, letterSpacing: 1.5, textTransform: "uppercase" },
+  
+  
   textInputContainer: {
     flexDirection: "row",
     marginHorizontal: 16,
@@ -641,3 +630,7 @@ const styles = StyleSheet.create({
     color: "#FCA5A5",
   },
 });
+
+
+
+
