@@ -22,7 +22,7 @@ export default function RootLayout() {
     // Start initialization in background while splash plays
     (async () => {
       try {
-        console.log('[RootLayout] 🤖 Light Core initializing...');
+        console.log('[RootLayout] ?? Light Core initializing...');
         
         let setup = false;
         try {
@@ -41,7 +41,7 @@ export default function RootLayout() {
           console.log(`[RootLayout] Setup status: ${setup}`);
           
         } catch (initError: any) {
-          console.error('[RootLayout] ⚠️ Init error (non-fatal):', initError);
+          console.error('[RootLayout] ?? Init error (non-fatal):', initError);
           // If initialization fails, assume setup not done
           setup = false;
         }
@@ -50,11 +50,15 @@ export default function RootLayout() {
         setInitialRoute(setup ? "/lock" : "/setup");
         if (setup) setLocked(true);
         
-        console.log(`[RootLayout] ✅ Core systems online. Route: ${setup ? "/lock" : "/setup"}`);
+        console.log(`[RootLayout] ? Core systems online. Route: ${setup ? "/lock" : "/setup"}`);
         
         // Background tasks (after splash)
         setTimeout(async () => {
           try {
+            // Task 21.2: Run pattern learner migration
+            const { initializeAppBackground } = await import("../src/lib/init-app");
+            initializeAppBackground();
+
             const { initializeNotifications } = await import("../src/lib/notificationSetup");
             await initializeNotifications().catch((e) => {
               console.log('[RootLayout] Notification setup skipped:', e.message);
@@ -72,7 +76,7 @@ export default function RootLayout() {
         }, 2000);
         
       } catch (err: any) {
-        console.error('[RootLayout] ❌ Fatal init error:', err);
+        console.error('[RootLayout] ? Fatal init error:', err);
         setError(err?.message || 'Unknown error');
         setInitialRoute("/setup"); // Fallback to setup
       } finally {
@@ -112,7 +116,7 @@ export default function RootLayout() {
     return (
       <GestureHandlerRootView style={styles.root}>
         <View style={styles.errorContainer}>
-          <Text style={styles.errorTitle}>⚠️ Initialization Error</Text>
+          <Text style={styles.errorTitle}>?? Initialization Error</Text>
           <Text style={styles.errorText}>{error}</Text>
           <Pressable 
             style={styles.retryBtn} 
@@ -146,7 +150,7 @@ export default function RootLayout() {
       <GestureHandlerRootView style={styles.root}>
         <SplashAnimation 
           onComplete={() => {
-            console.log('[RootLayout] 🤖 Light Core animation complete!');
+            console.log('[RootLayout] ?? Light Core animation complete!');
             setShowSplash(false);
           }} 
         />

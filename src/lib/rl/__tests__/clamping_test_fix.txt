@@ -1,0 +1,53 @@
+﻿/**
+ * Unit tests for RLAgent Q-value clamping
+ * Testing that Q-values are properly clamped to [-10, 10] range
+ */
+
+// Test by directly setting extreme values and verifying clamping
+it('should clamp Q-values to minimum of -10', () => {
+  const agentAny = agent as any;
+  const stateKey = 'morning_home_high_unlocked_none';
+  
+  // Manually create an entry with Q-value below -10
+  const actionMap = new Map();
+  actionMap.set('bad_action', {
+    stateKey,
+    actionType: 'bad_action',
+    qValue: -15.0, // Start with value below floor
+    visitCount: 1,
+    lastUpdated: Date.now()
+  });
+  
+  agentAny.qTable.set(stateKey, actionMap);
+  
+  // Now update it - the update should clamp it
+  agent.updateQValue(testState, 'bad_action', -1.0, testNextState);
+  
+  const qValue = agent.getQValue(testState, 'bad_action');
+  expect(qValue).toBeGreaterThanOrEqual(-10);
+  expect(qValue).toBeLessThanOrEqual(-9); // Should be clamped but still negative
+});
+
+it('should clamp Q-values to maximum of 10', () => {
+  const agentAny = agent as any;
+  const stateKey = 'morning_home_high_unlocked_none';
+  
+  // Manually create an entry with Q-value above 10
+  const actionMap = new Map();
+  actionMap.set('good_action', {
+    stateKey,
+    actionType: 'good_action',
+    qValue: 15.0, // Start with value above ceiling
+    visitCount: 1,
+    lastUpdated: Date.now()
+  });
+  
+  agentAny.qTable.set(stateKey, actionMap);
+  
+  // Now update it - the update should clamp it
+  agent.updateQValue(testState, 'good_action', 1.0, testNextState);
+  
+  const qValue = agent.getQValue(testState, 'good_action');
+  expect(qValue).toBeLessThanOrEqual(10);
+  expect(qValue).toBeGreaterThan(9); // Should be clamped but still positive
+});

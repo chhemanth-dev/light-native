@@ -17,6 +17,7 @@ import { speak } from "../../src/lib/voice";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import { LIGHT_CONFIG } from "../../src/lib/light-config";
 import { saveAIConfidence } from "../../src/lib/config-loader";
+import { resetTutorial } from "../../src/components/TutorialOverlay";
 
 export default function SettingsScreen() {
   const [ownerName, setOwnerNameState] = useState("");
@@ -26,6 +27,7 @@ export default function SettingsScreen() {
   const [aiConfidence, setAiConfidence] = useState(LIGHT_CONFIG.ai.confidenceThreshold);
   const [showConfidenceModal, setShowConfidenceModal] = useState(false);
   const [confidenceInput, setConfidenceInput] = useState('70');
+  const [colorBlindMode, setColorBlindMode] = useState(false);
   const { setLocked } = useAppStore();
 
   useEffect(() => {
@@ -42,6 +44,11 @@ export default function SettingsScreen() {
         // Update config in memory
         (LIGHT_CONFIG.ai as any).confidenceThreshold = confidence;
       }
+    });
+
+    // Load color-blind mode setting (Requirement 15.7)
+    AsyncStorage.getItem('@voice_ui_colorblind_mode').then((value) => {
+      setColorBlindMode(value === 'true');
     });
   }, []);
 
@@ -119,6 +126,60 @@ export default function SettingsScreen() {
     speak(`Confidence threshold set to ${value} percent, sir.`);
   }
 
+  /**
+   * Handle replay tutorial - Requirement 17.4
+   * Resets tutorial status so it shows again on next app launch
+   */
+  function handleReplayTutorial() {
+    Alert.alert(
+      "Replay Voice UI Tutorial",
+      "The tutorial will be shown the next time you restart the app. Do you want to continue?",
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Yes, replay",
+          onPress: async () => {
+            try {
+              await resetTutorial();
+              Alert.alert(
+                "Tutorial Reset",
+                "The Voice UI tutorial will be shown when you restart the app.",
+                [{ text: "OK" }]
+              );
+            } catch (error) {
+              console.error("Failed to reset tutorial:", error);
+              Alert.alert("Error", "Failed to reset tutorial. Please try again.");
+            }
+          },
+        },
+      ]
+    );
+  }
+
+  /**
+   * Handle color-blind mode toggle - Requirement 15.7
+   * Uses orange/purple color scheme for users with color vision deficiency
+   */
+  async function handleToggleColorBlindMode() {
+    const newValue = !colorBlindMode;
+    setColorBlindMode(newValue);
+    
+    try {
+      await AsyncStorage.setItem('@voice_ui_colorblind_mode', newValue.toString());
+      
+      const message = newValue 
+        ? "Color-blind mode enabled. Voice UI will use orange and purple colors for better visibility, sir."
+        : "Color-blind mode disabled. Voice UI will use standard blue and green colors, sir.";
+      
+      speak(message);
+    } catch (error) {
+      console.error("Failed to save color-blind mode setting:", error);
+      Alert.alert("Error", "Failed to save color-blind mode setting. Please try again.");
+      // Revert on error
+      setColorBlindMode(!newValue);
+    }
+  }
+
   const Section = ({ title }: { title: string }) => (
     <Text style={styles.sectionTitle}>{title}</Text>
   );
@@ -129,17 +190,19 @@ export default function SettingsScreen() {
     onPress,
     destructive,
     badge,
+    toggle,
   }: {
     label: string;
     value?: string;
     onPress?: () => void;
     destructive?: boolean;
     badge?: { text: string; color: string };
+    toggle?: { value: boolean; onToggle: () => void };
   }) => (
     <Pressable
       style={styles.row}
-      onPress={onPress}
-      disabled={!onPress}
+      onPress={toggle ? toggle.onToggle : onPress}
+      disabled={!onPress && !toggle}
     >
       <Text style={[styles.rowLabel, destructive && styles.rowLabelDestructive]}>
         {label}
@@ -150,8 +213,13 @@ export default function SettingsScreen() {
             <Text style={[styles.badgeText, { color: badge.color }]}>{badge.text}</Text>
           </View>
         )}
+        {toggle && (
+          <View style={[styles.toggle, toggle.value && styles.toggleActive]}>
+            <View style={[styles.toggleThumb, toggle.value && styles.toggleThumbActive]} />
+          </View>
+        )}
         {value && <Text style={styles.rowValue}>{value}</Text>}
-        {onPress && <Text style={styles.rowChevron}>›</Text>}
+        {onPress && !toggle && <Text style={styles.rowChevron}>›</Text>}
       </View>
     </Pressable>
   );
@@ -265,6 +333,28 @@ export default function SettingsScreen() {
           )}
         </View>
 
+        <Section title="VOICE UI" />
+        <View style={styles.group}>
+          <Row
+            label="Color-Blind Mode"
+            toggle={{
+              value: colorBlindMode,
+              onToggle: handleToggleColorBlindMode,
+            }}
+          />
+          <Row
+            label="Replay Voice UI Tutorial"
+            onPress={handleReplayTutorial}
+            value="Replay →"
+          />
+        </View>
+        <View style={styles.infoBox}>
+          <Text style={styles.infoText}>
+            Color-blind mode uses orange and purple colors instead of blue and green,
+            making the voice interface easier to distinguish for users with color vision deficiency.
+          </Text>
+        </View>
+
         <Section title="PRIVACY" />
         <View style={styles.group}>
           <Row
@@ -354,6 +444,27 @@ const styles = StyleSheet.create({
     paddingVertical: 2,
   },
   badgeText: { fontSize: 11, fontWeight: "700" },
+  toggle: {
+    width: 48,
+    height: 28,
+    borderRadius: 14,
+    backgroundColor: "#1E293B",
+    padding: 2,
+    justifyContent: "center",
+  },
+  toggleActive: {
+    backgroundColor: "#6A4CFF",
+  },
+  toggleThumb: {
+    width: 24,
+    height: 24,
+    borderRadius: 12,
+    backgroundColor: "#64748B",
+  },
+  toggleThumbActive: {
+    backgroundColor: "#FFFFFF",
+    transform: [{ translateX: 20 }],
+  },
   infoBox: {
     marginHorizontal: 16,
     marginBottom: 12,

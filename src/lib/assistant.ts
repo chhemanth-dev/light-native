@@ -43,6 +43,7 @@ import {
 } from "./local-parser";
 import { openApp, makePhoneCall } from "./accessibility";
 import { executeActionsFromAIResponse, shouldExecuteActions } from "./action-executor";
+import { trackVoiceInteraction } from "./voice-ui/voice-ui-integration";
 
 /**
  * Safe error logger - lazy loads error-logger module on first use
@@ -112,6 +113,9 @@ export class LightAssistant {
   private lastAction: string | null = null; // NEW: Remember last action
   // Conversation context for subtasks ("open youtube" then "search cats"). Expires via LIGHT_CONFIG.context.timeoutMs.
   private conversationCtx: { lastApp?: string; lastAction?: string; lastQuery?: string; timestamp?: number } = {};
+  
+  // Voice UI interaction tracking
+  private currentInteraction: { userInput: string; startTime: number; actionTaken?: string } | null = null;
 
   constructor() {
     // Initialize Light AI in background
@@ -180,6 +184,13 @@ export class LightAssistant {
     console.log("[Assistant] Current App:", this.currentApp);
     console.log("[Assistant] Last Action:", this.lastAction);
     console.log("=========================================");
+    
+    // Track interaction start for Voice UI history
+    this.currentInteraction = {
+      userInput: userText,
+      startTime: Date.now(),
+    };
+    
     this.setState("thinking");
     this.emit({ type: "transcript", text: userText });
 
@@ -276,6 +287,11 @@ export class LightAssistant {
         if (lightResponse.intent || lightResponse.action) {
           console.log("[Assistant] 🎯 Light AI identified action:", lightResponse.intent || lightResponse.action);
           
+          // Track action type for Voice UI interaction history
+          if (this.currentInteraction) {
+            this.currentInteraction.actionTaken = lightResponse.intent || lightResponse.action || 'unknown_action';
+          }
+          
           // Only execute if confidence is high enough
           if ((lightResponse.confidence || 0) > LIGHT_CONFIG.ai.confidenceThreshold) {
             console.log("[Assistant] ✅ High confidence - executing action");
@@ -357,6 +373,11 @@ export class LightAssistant {
       try {
         let result;
         
+        // Track action for Voice UI
+        if (this.currentInteraction) {
+          this.currentInteraction.actionTaken = `${sub.kind}_${sub.app}`;
+        }
+        
         if (sub.app === 'youtube') {
           result = await SmartActions.playYouTubeVideo(sub.query);
         } else if (sub.app === 'spotify') {
@@ -390,6 +411,11 @@ export class LightAssistant {
         return `I can open ${sub.app}, sir, but I won't handle your credentials. Please sign in there yourself.`;
       }
       try {
+        // Track action for Voice UI
+        if (this.currentInteraction) {
+          this.currentInteraction.actionTaken = `login_${sub.app}`;
+        }
+        
         const result = await SmartActions.openURL(loginUrl);
         if (result.success) {
           this.conversationCtx.lastApp = sub.app;
@@ -408,6 +434,11 @@ export class LightAssistant {
     // OPEN APP: Use SmartActions
     if (sub.kind === "open" && sub.app) {
       try {
+        // Track action for Voice UI
+        if (this.currentInteraction) {
+          this.currentInteraction.actionTaken = `open_${sub.app}`;
+        }
+        
         const result = await SmartActions.openApp(sub.app);
         if (result.success) {
           this.conversationCtx.lastApp = sub.app;
@@ -481,6 +512,27 @@ export class LightAssistant {
     });
     
     await speakPromise;
+    
+    // Track interaction in Voice UI history after response completes
+    // **Validates: Requirements 14.4, 14.5, 14.6, 14.9**
+    if (this.currentInteraction) {
+      const duration = Date.now() - this.currentInteraction.startTime;
+      const success = !text.toLowerCase().includes("couldn't") && 
+                     !text.toLowerCase().includes("failed") && 
+                     !text.toLowerCase().includes("error");
+      
+      await trackVoiceInteraction({
+        userInput: this.currentInteraction.userInput,
+        actionTaken: this.currentInteraction.actionTaken || "general_response",
+        success,
+        responseText: text,
+        duration,
+      }).catch((error) => {
+        console.error("[Assistant] Failed to track voice interaction:", error);
+      });
+      
+      this.currentInteraction = null;
+    }
   }
 
   /**
@@ -539,6 +591,7 @@ export class LightAssistant {
     if (lower.match(/remind|reminder|in \d+|at \d+|tomorrow|later|tonight/)) {
       console.log("[Assistant] 🎯 Detected: REMINDER");
       const result = await actionExecutor.execute('set_reminder', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'set_reminder';
       if (result.success) return result.message;
     }
 
@@ -548,6 +601,7 @@ export class LightAssistant {
     if (lower.match(/call|dial|phone|ring/)) {
       console.log("[Assistant] 🎯 Detected: CALL");
       const result = await actionExecutor.execute('make_call', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'make_call';
       if (result.success) return result.message;
     }
 
@@ -557,6 +611,7 @@ export class LightAssistant {
     if (lower.match(/message|text|whatsapp|send|sms/)) {
       console.log("[Assistant] 🎯 Detected: MESSAGE");
       const result = await actionExecutor.execute('send_message', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'send_message';
       if (result.success) return result.message;
     }
 
@@ -566,6 +621,7 @@ export class LightAssistant {
     if (lower.match(/open|launch|start|go to/) && lower.match(/app|instagram|youtube|spotify|facebook|twitter|tiktok|netflix|gmail|maps|chrome|camera|gallery|settings|calculator|calendar/)) {
       console.log("[Assistant] 🎯 Detected: OPEN APP");
       const result = await actionExecutor.execute('open_app', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'open_app';
       if (result.success) return result.message;
     }
 
@@ -575,6 +631,7 @@ export class LightAssistant {
     if (lower.match(/search|google|look up|find out|what is|who is|how to|tell me about/) || lower.includes('?')) {
       console.log("[Assistant] 🎯 Detected: WEB SEARCH");
       const result = await actionExecutor.execute('web_search', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'web_search';
       if (result.success) return result.message;
     }
 
@@ -584,6 +641,7 @@ export class LightAssistant {
     if (lower.match(/camera|photo|picture|take|selfie|snap/)) {
       console.log("[Assistant] 🎯 Detected: CAMERA");
       const result = await actionExecutor.execute('take_photo', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'take_photo';
       if (result.success) return result.message;
     }
 
@@ -593,6 +651,7 @@ export class LightAssistant {
     if (lower.match(/music|song|play|spotify|youtube music/)) {
       console.log("[Assistant] 🎯 Detected: MUSIC");
       const result = await actionExecutor.execute('play_music', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'play_music';
       if (result.success) return result.message;
     }
 
@@ -603,6 +662,7 @@ export class LightAssistant {
       console.log("[Assistant] 🎯 Detected: WIFI");
       const intent = lower.match(/turn on|enable|on/) ? 'enable_wifi' : 'disable_wifi';
       const result = await actionExecutor.execute(intent, text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = intent;
       if (result.success) return result.message;
     }
 
@@ -610,6 +670,7 @@ export class LightAssistant {
       console.log("[Assistant] 🎯 Detected: BLUETOOTH");
       const intent = lower.match(/turn on|enable|on/) ? 'enable_bluetooth' : 'disable_bluetooth';
       const result = await actionExecutor.execute(intent, text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = intent;
       if (result.success) return result.message;
     }
 
@@ -619,18 +680,21 @@ export class LightAssistant {
     if (lower.match(/what.*time|current time/)) {
       console.log("[Assistant] 🎯 Detected: TIME");
       const result = await actionExecutor.execute('get_time', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'get_time';
       if (result.success) return result.message;
     }
 
     if (lower.match(/what.*date|today|day is it/)) {
       console.log("[Assistant] 🎯 Detected: DATE");
       const result = await actionExecutor.execute('get_date', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'get_date';
       if (result.success) return result.message;
     }
 
     if (lower.match(/weather|temperature|forecast|rain|sunny|cold|hot/)) {
       console.log("[Assistant] 🎯 Detected: WEATHER");
       const result = await actionExecutor.execute('get_weather', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'get_weather';
       if (result.success) return result.message;
     }
 
@@ -640,6 +704,7 @@ export class LightAssistant {
     if (lower.match(/calculate|what is \d+|how much is|\+|\-|\*|\/|times|plus|minus|divided/)) {
       console.log("[Assistant] 🎯 Detected: CALCULATE");
       const result = await actionExecutor.execute('calculate', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'calculate';
       if (result.success) return result.message;
     }
 
@@ -649,6 +714,7 @@ export class LightAssistant {
     if (lower.match(/read.*message|check.*message|any message|show message/)) {
       console.log("[Assistant] 🎯 Detected: READ MESSAGES");
       const result = await actionExecutor.execute('read_messages', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'read_messages';
       if (result.success) return result.message;
     }
 
@@ -658,6 +724,7 @@ export class LightAssistant {
     if (lower.match(/http|www\.|\.com|\.org|\.net/) || lower.includes('://')) {
       console.log("[Assistant] 🎯 Detected: URL");
       const result = await actionExecutor.execute('open_url', text);
+      if (this.currentInteraction) this.currentInteraction.actionTaken = 'open_url';
       if (result.success) return result.message;
     }
 
