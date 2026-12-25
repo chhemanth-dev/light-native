@@ -54,13 +54,6 @@ dependencyResolutionManagement {
   }
 }
 
-// CRITICAL: Include expo-modules-core gradle plugin BEFORE applying autolinking
-def expoModulesCoreDir = new File(["node", "--print", "require.resolve('expo-modules-core/package.json')"].execute(null, rootDir).text.trim()).getParentFile()
-def expoGradlePluginDir = new File(expoModulesCoreDir, "android")
-if (expoGradlePluginDir.exists()) {
-  includeBuild(expoGradlePluginDir)
-}
-
 apply from: new File(["node", "--print", "require.resolve('expo/package.json')"].execute(null, rootDir).text.trim(), "../scripts/autolinking.gradle");
 useExpoModules()
 
