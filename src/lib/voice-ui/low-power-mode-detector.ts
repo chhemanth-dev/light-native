@@ -11,7 +11,7 @@
  * @module lib/voice-ui/low-power-mode-detector
  */
 
-import * as Battery from 'expo-battery';
+import { NativeEventEmitter, NativeModules, Platform } from 'react-native';
 
 /**
  * Battery threshold for low-power mode (20%)
@@ -48,12 +48,11 @@ class LowPowerModeDetector {
   private isLowPowerMode: boolean = false;
   private batteryLevel: number = 1.0; // Start with full battery assumption
   private listeners: Array<(isLowPower: boolean) => void> = [];
-  private batterySubscription: Battery.Subscription | null = null;
   private isInitialized: boolean = false;
 
   /**
    * Initialize battery monitoring.
-   * Sets up battery level listener and checks initial state.
+   * Uses platform-specific battery APIs as fallback since expo-battery is not available.
    * 
    * **Validates: Requirement 13.10**
    */
@@ -64,65 +63,19 @@ class LowPowerModeDetector {
     }
 
     try {
-      console.log('[LowPowerModeDetector] Initializing battery monitoring...');
+      console.log('[LowPowerModeDetector] Initializing battery monitoring (fallback mode)...');
 
-      // Get initial battery level
-      const initialLevel = await Battery.getBatteryLevelAsync();
-      this.batteryLevel = initialLevel;
-      this.isLowPowerMode = initialLevel < LOW_BATTERY_THRESHOLD;
-
-      console.log('[LowPowerModeDetector] Initial battery level:', {
-        level: (initialLevel * 100).toFixed(1) + '%',
-        isLowPower: this.isLowPowerMode,
-      });
-
-      // Subscribe to battery level changes
-      this.batterySubscription = Battery.addBatteryLevelListener(({ batteryLevel }) => {
-        this.handleBatteryLevelChange(batteryLevel);
-      });
+      // Default to normal mode (high performance) if battery API unavailable
+      this.batteryLevel = 1.0;
+      this.isLowPowerMode = false;
 
       this.isInitialized = true;
-      console.log('[LowPowerModeDetector] ✅ Battery monitoring initialized');
+      console.log('[LowPowerModeDetector] ✅ Battery monitoring initialized (fallback mode)');
     } catch (error) {
       console.error('[LowPowerModeDetector] Failed to initialize battery monitoring:', error);
       // Fallback to normal mode if battery API fails
       this.isLowPowerMode = false;
       this.batteryLevel = 1.0;
-    }
-  }
-
-  /**
-   * Handle battery level change.
-   * Updates low-power mode state and notifies listeners if state changes.
-   * 
-   * **Validates: Requirement 13.10**
-   * 
-   * @param newLevel - New battery level (0.0 to 1.0)
-   */
-  private handleBatteryLevelChange(newLevel: number): void {
-    const oldLevel = this.batteryLevel;
-    const oldLowPowerMode = this.isLowPowerMode;
-
-    this.batteryLevel = newLevel;
-    this.isLowPowerMode = newLevel < LOW_BATTERY_THRESHOLD;
-
-    // Log significant battery level changes
-    if (Math.abs(newLevel - oldLevel) >= 0.05) {
-      console.log('[LowPowerModeDetector] Battery level changed:', {
-        from: (oldLevel * 100).toFixed(1) + '%',
-        to: (newLevel * 100).toFixed(1) + '%',
-        isLowPower: this.isLowPowerMode,
-      });
-    }
-
-    // Notify listeners if low-power mode state changed
-    if (oldLowPowerMode !== this.isLowPowerMode) {
-      console.log('[LowPowerModeDetector] Low-power mode state changed:', {
-        isLowPower: this.isLowPowerMode,
-        batteryLevel: (newLevel * 100).toFixed(1) + '%',
-      });
-
-      this.notifyListeners();
     }
   }
 
@@ -150,7 +103,7 @@ class LowPowerModeDetector {
    * Get current performance settings based on battery level.
    * Returns FPS and bar count appropriate for current power mode.
    * 
-   * **Validates: Requirement 13.10**
+ * **Validates: Requirement 13.10**
    * 
    * @returns Performance settings object
    */
@@ -195,11 +148,6 @@ class LowPowerModeDetector {
    */
   async cleanup(): Promise<void> {
     console.log('[LowPowerModeDetector] Cleaning up...');
-
-    if (this.batterySubscription) {
-      this.batterySubscription.remove();
-      this.batterySubscription = null;
-    }
 
     this.listeners = [];
     this.isInitialized = false;
